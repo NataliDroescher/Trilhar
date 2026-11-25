@@ -123,6 +123,8 @@ export interface Configuracao {
   slaDinamico?: boolean;
   /** Faixas de bônus do SLA (folga em dias → bônus). Ausente = FAIXAS_SLA_PADRAO. */
   faixasSla?: { ateDias: number; bonus: number }[];
+  /** Ordem estrita: na rota, todas as P1 antes das P2, etc. (respeitando jornada e demais restrições). */
+  ordemEstritaPrioridade?: boolean;
   /** % da jornada reservada para urgências (não ocupada pelo planejamento). Padrão 0. */
   reservaUrgenciaPct?: number;
   /** Provedor de tempo de viagem: linha_reta | ors | osrm. */

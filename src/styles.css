@@ -283,12 +283,21 @@
 .pin.p3 { box-shadow: 0 0 0 1px #15202b, 0 0 10px #ffd740, 0 2px 5px #000b; }
 .pin.p4 { box-shadow: 0 0 0 1px #15202b, 0 0 10px #39df7d, 0 2px 5px #000b; }
 .pin.executada { width: 24px; height: 24px; background: #64748b; color: #fff; border-color: #f8fafc; box-shadow: 0 0 0 1px #17212b, 0 0 7px #cbd5e1; }
+/* Roteirizado: preenchido com a cor da equipe, número da ordem em branco e borda na cor da
+   prioridade (a prioridade continua visível sem competir com a cor da equipe). */
+.pin.p1 { --pin-prio: var(--priority-1); }
+.pin.p2 { --pin-prio: var(--priority-2); }
+.pin.p3 { --pin-prio: var(--priority-3); }
+.pin.p4 { --pin-prio: var(--priority-4); }
 .pin.atribuido {
-  border-width: 4px;
-  border-color: #f8fafc;
-  box-shadow: 0 0 0 2px var(--pin-team), 0 0 11px var(--pin-team), 0 2px 5px #000b;
   width: 30px;
   height: 30px;
+  background: var(--pin-team);
+  color: #fff;
+  border: 3.5px solid var(--pin-prio, #f8fafc);
+  font-size: 12.5px;
+  text-shadow: 0 1px 2px #000c;
+  box-shadow: 0 0 0 1.5px #0b141c, 0 0 10px var(--pin-team), 0 2px 5px #000b;
 }
 .pin.selecionado {
   outline: 3px solid var(--color-signal);

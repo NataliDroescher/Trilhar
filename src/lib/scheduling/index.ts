@@ -8,6 +8,7 @@
  * - "otimizado": inserção por arrependimento + busca local com pesos (solverHeuristico).
  */
 import type { Configuracao, Equipe, Parada, Rotas } from "@/lib/domain/types";
+import { aplicarOrdemEstrita } from "./ordemEstrita";
 import { aplicarSla, FAIXAS_SLA_PADRAO, slaAtivo } from "./sla";
 import type { DistanciaFn } from "@/lib/routing/distance";
 import { criarContexto, type ClimaFn } from "./contexto";
@@ -70,6 +71,25 @@ export function programar(
     { visitas: sla(entrada.paradas), equipes: entrada.equipes, fixas, ctx, perfil },
     opcoes,
   );
+  if (entrada.cfg.ordemEstritaPrioridade) {
+    const todas = new Map(
+      [...entrada.paradas, ...Object.values(entrada.fixas).flat()].map((p) => [p.id, p]),
+    );
+    const travadas = new Set(
+      Object.values(entrada.fixas)
+        .flat()
+        .map((p) => p.id),
+    );
+    const est = aplicarOrdemEstrita({
+      rotas: r.rotas,
+      naoAtendidas: r.naoAtendidas,
+      equipes: entrada.equipes,
+      paradas: todas,
+      travadas,
+      ctx,
+    });
+    return { ...r, ...est, perfil, tempoMs: performance.now() - t0 };
+  }
   return { ...r, perfil, tempoMs: performance.now() - t0 };
 }
 

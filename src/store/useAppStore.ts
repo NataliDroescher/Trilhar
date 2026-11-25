@@ -18,6 +18,13 @@ import type { Area } from "@/lib/travel/geometria";
 import type { PrevisaoDoDia } from "@/lib/weather/tipos";
 import { otimizarOrdem } from "@/lib/routing/optimize";
 import { atribuirManual } from "@/lib/routing/manual";
+import { toast } from "sonner";
+import { aplicarRequisitosPorTipo } from "@/lib/excel/visitas";
+import { criarContexto } from "@/lib/scheduling/contexto";
+import { metricasDaRota } from "@/lib/scheduling/metricas";
+import { ordenarEstrito } from "@/lib/scheduling/ordemEstrita";
+import { folgaPorSla } from "@/lib/travel/ajustes";
+import { climaDaPrevisao } from "@/lib/weather/previsao";
 
 export type FonteDados =
   | { tipo: "pasta"; nome: string; handle: unknown }
@@ -208,6 +215,56 @@ function distAtual(s: Pick<Estado, "matrizViagem" | "cfg" | "ajustesViagem" | "p
   ).dist;
 }
 
+/**
+ * Atribuições manuais podem passar dos limites (jornada, KM, serviços, janela, habilidade…):
+ * o sistema deixa, mas avisa. Usa a mesma simulação do motor, com distâncias e clima do dia.
+ */
+function avisarLimites(s: Estado, equipeIds: string[]) {
+  const vd = montarViagem(
+    s.matrizViagem?.matriz ?? null,
+    s.cfg,
+    s.ajustesViagem,
+    dataLocal(s.programacao.data),
+  );
+  const ctx = criarContexto(s.cfg, vd.dist, {
+    viagem: vd.viagem,
+    clima: climaDaPrevisao(s.previsaoClima),
+    folgaViagem: folgaPorSla(s.ajustesViagem.folgaSla, new Date()),
+  });
+  const porId = new Map(
+    aplicarRequisitosPorTipo(s.dataset?.paradas ?? [], s.requisitosTipo).map((p) => [p.id, p]),
+  );
+  for (const id of new Set(equipeIds)) {
+    const e = s.equipes.find((x) => x.id === id);
+    if (!e) continue;
+    const paradas = (s.rotas[id] ?? []).map((v) => porId.get(v)).filter((p): p is Parada => !!p);
+    const m = metricasDaRota(e, paradas, ctx);
+    const problemas = [
+      m.violacoes.jornada && `passa da jornada: ${Math.round(m.tempoTotalMin)} min de trabalho`,
+      m.violacoes.km && `passa do limite de KM: ${m.kmTotal.toFixed(1)} de ${e.kmMax} km`,
+      m.violacoes.servicos && `passa do limite de serviços: ${m.servicos} de ${e.maxServicos}`,
+      ...(m.alertas ?? []),
+    ].filter((x): x is string => !!x);
+    if (problemas.length)
+      toast.warning(`${e.nome}: atribuição fora dos limites`, {
+        id: `limites-${e.id}`,
+        description: `${problemas.join(" · ")}. A atribuição foi mantida; ajuste se necessário.`,
+      });
+  }
+}
+
+/** Ordena a rota de uma equipe: estrita por prioridade (se configurado) ou menor trajeto ponderado. */
+function ordenarRota(
+  s: Estado,
+  equipe: Equipe,
+  lista: Parada[],
+  dist: (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => number,
+): Parada[] {
+  return s.cfg.ordemEstritaPrioridade
+    ? ordenarEstrito(equipe.base, lista, dist, s.cfg.retornarBase)
+    : otimizarOrdem(equipe.base, lista, dist, s.cfg.retornarBase);
+}
+
 function semIds(rotas: Rotas, ids: Set<string>): Rotas {
   const r: Rotas = {};
   for (const [k, v] of Object.entries(rotas)) r[k] = v.filter((id) => !ids.has(id));
@@ -331,15 +388,27 @@ export const useAppStore = create<Estado>()(
         const equipe = s.equipes.find((e) => e.id === equipeId);
         if (!equipe) return;
         const dist = distAtual(s);
-        const rotas = atribuirManual(s.rotas, ids, equipe, mapaParadas(s.dataset), s.cfg, dist);
+        const paradas = mapaParadas(s.dataset);
+        const rotas = atribuirManual(s.rotas, ids, equipe, paradas, s.cfg, dist);
+        if (s.cfg.ordemEstritaPrioridade)
+          rotas[equipeId] = ordenarRota(
+            s,
+            equipe,
+            (rotas[equipeId] ?? []).map((id) => paradas.get(id)).filter((p): p is Parada => !!p),
+            dist,
+          ).map((p) => p.id);
         const conjunto = new Set(ids);
         const travadas = { ...s.travadas };
         ids.forEach((id) => (travadas[id] = true));
+        const origem = Object.entries(s.rotas)
+          .filter(([, v]) => v.some((x) => conjunto.has(x)))
+          .map(([k]) => k);
         set({
           rotas,
           travadas,
           naoAtendidas: s.naoAtendidas.filter((n) => !conjunto.has(n.idEquipamento)),
         });
+        avisarLimites(get(), [equipeId, ...origem]);
       },
       removerAtribuicao: (ids) =>
         set((s) => {
@@ -348,7 +417,10 @@ export const useAppStore = create<Estado>()(
           ids.forEach((id) => delete travadas[id]);
           return { rotas: semIds(s.rotas, conjunto), travadas };
         }),
-      reordenar: (equipeId, ordem) => set((s) => ({ rotas: { ...s.rotas, [equipeId]: ordem } })),
+      reordenar: (equipeId, ordem) => {
+        set((s) => ({ rotas: { ...s.rotas, [equipeId]: ordem } }));
+        avisarLimites(get(), [equipeId]);
+      },
       otimizarEquipe: (equipeId) => {
         const s = get();
         const equipe = s.equipes.find((e) => e.id === equipeId);
@@ -361,11 +433,10 @@ export const useAppStore = create<Estado>()(
         set({
           rotas: {
             ...s.rotas,
-            [equipeId]: otimizarOrdem(equipe.base, lista, dist, s.cfg.retornarBase).map(
-              (p) => p.id,
-            ),
+            [equipeId]: ordenarRota(s, equipe, lista, dist).map((p) => p.id),
           },
         });
+        avisarLimites(get(), [equipeId]);
       },
       alternarTrava: (id) =>
         set((s) => {

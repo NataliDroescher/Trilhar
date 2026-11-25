@@ -91,6 +91,16 @@ planilhas não têm as colunas novas — garantido por `src/test/lib/legado.snap
 - **Estabilidade ao reotimizar**: com rotas já montadas, a opção "Manter o plano atual" faz o perfil
   Otimizado penalizar cada nota que muda de equipe ou sai do plano (objetivo "Estabilidade do plano",
   peso padrão 5). Travas continuam sendo a forma de fixar notas de vez.
+- **P1 sempre primeiro** (ordem estrita, `ordemEstrita.ts`): opção do diálogo de roteirização para
+  qualquer perfil. Na rota, todas as P1 antes das P2, depois P3…; dentro da mesma prioridade, o menor
+  trajeto. Nunca passa da jornada nem de outra restrição dura: o que não cabe sai (a menos
+  prioritária primeiro), tenta outra equipe e, se não couber, fica sem atribuição com o motivo.
+- **Roteirizar só os selecionados**: com equipamentos selecionados no mapa, o diálogo oferece
+  roteirizar apenas eles, por prioridade com P1 sempre primeiro. O restante do roteiro sai (exceto
+  paradas travadas). Para incluir depois: selecione e use "Destinar"; para excluir: X na parada.
+- **Atribuição manual fora dos limites**: atribuir, mover ou reordenar à mão pode passar da jornada,
+  KM, serviços ou outra restrição — o sistema deixa, mas avisa (aviso na tela e destaque no cartão
+  da equipe). A roteirização automática nunca passa.
 - Prioridade alta mais cedo no dia e "atender o máximo prioritário" quando falta capacidade são
   objetivos do motor desde a Fase 2.
 

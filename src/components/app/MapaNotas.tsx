@@ -700,7 +700,7 @@ function Legenda({ equipes }: { equipes: Equipe[] }) {
             ))}
           </div>
           <div className="mt-1.5 text-[10.5px] text-muted-foreground">
-            Borda = equipe · número = ordem de visita
+            Roteirizado: cor da equipe · número = ordem · borda = prioridade
           </div>
         </>
       )}
