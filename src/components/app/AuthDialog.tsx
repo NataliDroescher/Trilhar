@@ -1,14 +1,12 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
-import { LovableMark } from "@lovable.dev/cloud-auth-js/react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
 import { useAuthStore } from "@/store/useAuthStore";
 
 function GoogleG() {
@@ -56,14 +54,10 @@ export function AuthDialog() {
     }
   };
 
-  const social = async (provider: "google" | "lovable") => {
-    const r = await lovable.auth.signInWithOAuth(provider, { redirect_uri: window.location.origin });
-    if (r.error) {
-      toast.error("Não foi possível entrar", { description: String(r.error.message ?? r.error) });
-      return;
-    }
-    if (r.redirected) return;
-    abrir(false);
+  const entrarComGoogle = async () => {
+    // Requer o provedor Google habilitado no painel do Supabase (Authentication → Providers).
+    const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } });
+    if (error) toast.error("Não foi possível entrar", { description: error.message });
   };
 
   return (
@@ -80,11 +74,8 @@ export function AuthDialog() {
         {!confirmar && (
           <div className="space-y-4">
             <div className="grid gap-2">
-              <Button type="button" variant="outline" onClick={() => social("google")}>
+              <Button type="button" variant="outline" onClick={() => void entrarComGoogle()}>
                 <GoogleG /> Continuar com Google
-              </Button>
-              <Button type="button" variant="outline" onClick={() => social("lovable")}>
-                <LovableMark className="h-[18px] w-[18px]" /> Continuar com Lovable
               </Button>
             </div>
             <div className="flex items-center gap-3 text-xs text-muted-foreground">
