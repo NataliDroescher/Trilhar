@@ -27,7 +27,8 @@ export function useMatrizAutomatica(): void {
         if (!useAppStore.getState().cfg.provedorViagem)
           useAppStore.getState().setCfg({ provedorViagem: i.padrao });
       })
-      .catch(() => useAppStore.getState().setCfg({ provedorViagem: "linha_reta" }));
+      // Servidor indisponível agora: não grava nada, tenta de novo na próxima abertura.
+      .catch(() => undefined);
   }, [provedorEscolhido]);
 
   // 2. matriz do dia
