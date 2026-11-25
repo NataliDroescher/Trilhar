@@ -1,0 +1,3466 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`caracterização das regras atuais (exemplo Porto Alegre) > menor_roteiro · capacidade apertada (6 serviços, 40 km) 1`] = `
+{
+  "naoAtendidas": [
+    {
+      "idEquipamento": "EQ0111",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0028",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0044",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0079",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0082",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0093",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0036",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0090",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0034",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0114",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0029",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0031",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0049",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0077",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0010",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0073",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0022",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0018",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0101",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0104",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0043",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0032",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0033",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0003",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0023",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0087",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0134",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0055",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0120",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0110",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0016",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0080",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0095",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0039",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0047",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0020",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0050",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0126",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0133",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0038",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0116",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0014",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0068",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0125",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0084",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0094",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0009",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0081",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0030",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0117",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0006",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0105",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0112",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0061",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0107",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0108",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0085",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0021",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0097",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0135",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0015",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0040",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0131",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0054",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0128",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0075",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0138",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0088",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0137",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0007",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0139",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0048",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0053",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0074",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0129",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0001",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0004",
+      "motivo": "Limite de serviços",
+    },
+  ],
+  "rotas": {
+    "EQP01": [
+      "EQ0019",
+      "EQ0066",
+      "EQ0099",
+    ],
+    "EQP02": [
+      "EQ0070",
+      "EQ0002",
+      "EQ0086",
+      "EQ0103",
+    ],
+    "EQP03": [
+      "EQ0122",
+      "EQ0106",
+      "EQ0027",
+      "EQ0062",
+    ],
+    "EQP04": [
+      "EQ0057",
+      "EQ0017",
+      "EQ0127",
+    ],
+    "EQP05": [
+      "EQ0123",
+      "EQ0026",
+      "EQ0025",
+      "EQ0052",
+      "EQ0042",
+    ],
+  },
+}
+`;
+
+exports[`caracterização das regras atuais (exemplo Porto Alegre) > menor_roteiro · duas equipes 1`] = `
+{
+  "naoAtendidas": [
+    {
+      "idEquipamento": "EQ0127",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0070",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0086",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0131",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0002",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0042",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0122",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0062",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0025",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0054",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0123",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0053",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0106",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0074",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0103",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0007",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0111",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0027",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0028",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0044",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0079",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0128",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0082",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0093",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0036",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0090",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0034",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0114",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0029",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0031",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0049",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0077",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0075",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0138",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0010",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0073",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0022",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0018",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0101",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0104",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0129",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0043",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0032",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0033",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0003",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0023",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0087",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0134",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0120",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0001",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0110",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0016",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0080",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0095",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0039",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0047",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0020",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0050",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0126",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0133",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0139",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0038",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0116",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0014",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0068",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0125",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0004",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0084",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0094",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0009",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0081",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0030",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0117",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0006",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0105",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0112",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0061",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0107",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0048",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0108",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0085",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0055",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0021",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0097",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0135",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0015",
+      "motivo": "Jornada",
+    },
+  ],
+  "rotas": {
+    "EQP01": [
+      "EQ0066",
+      "EQ0019",
+      "EQ0137",
+      "EQ0088",
+      "EQ0040",
+    ],
+    "EQP02": [
+      "EQ0099",
+      "EQ0057",
+      "EQ0017",
+      "EQ0026",
+      "EQ0052",
+    ],
+  },
+}
+`;
+
+exports[`caracterização das regras atuais (exemplo Porto Alegre) > menor_roteiro · jornada curta (3 h) 1`] = `
+{
+  "naoAtendidas": [
+    {
+      "idEquipamento": "EQ0057",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0122",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0062",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0025",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0123",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0106",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0103",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0111",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0027",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0028",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0044",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0079",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0093",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0036",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0090",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0034",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0114",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0029",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0031",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0049",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0077",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0010",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0073",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0022",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0018",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0101",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0104",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0043",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0032",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0033",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0003",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0023",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0087",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0134",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0055",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0120",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0110",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0080",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0095",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0047",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0020",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0050",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0126",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0133",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0038",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0116",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0014",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0125",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0084",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0094",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0009",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0081",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0030",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0117",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0006",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0105",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0112",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0061",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0107",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0108",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0085",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0021",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0097",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0135",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0015",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0040",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0131",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0054",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0128",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0075",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0138",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0088",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0137",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0007",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0139",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0048",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0053",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0074",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0129",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0001",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0004",
+      "motivo": "Jornada",
+    },
+  ],
+  "rotas": {
+    "EQP01": [
+      "EQ0019",
+      "EQ0066",
+    ],
+    "EQP02": [
+      "EQ0099",
+      "EQ0070",
+      "EQ0039",
+    ],
+    "EQP03": [
+      "EQ0042",
+      "EQ0016",
+      "EQ0002",
+    ],
+    "EQP04": [
+      "EQ0017",
+      "EQ0127",
+      "EQ0082",
+    ],
+    "EQP05": [
+      "EQ0068",
+      "EQ0052",
+      "EQ0026",
+      "EQ0086",
+    ],
+  },
+}
+`;
+
+exports[`caracterização das regras atuais (exemplo Porto Alegre) > menor_roteiro · padrão (5 equipes, 10 serviços, 120 km) 1`] = `
+{
+  "naoAtendidas": [
+    {
+      "idEquipamento": "EQ0079",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0090",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0034",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0114",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0029",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0031",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0049",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0077",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0010",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0073",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0022",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0018",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0101",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0104",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0043",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0032",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0033",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0003",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0023",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0087",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0134",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0055",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0120",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0110",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0095",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0039",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0047",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0020",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0050",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0126",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0133",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0038",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0116",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0014",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0125",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0084",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0094",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0009",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0081",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0030",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0117",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0006",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0105",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0112",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0061",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0107",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0108",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0085",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0021",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0097",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0135",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0015",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0040",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0131",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0054",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0128",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0075",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0138",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0088",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0137",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0007",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0139",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0048",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0053",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0074",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0129",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0001",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0004",
+      "motivo": "Jornada",
+    },
+  ],
+  "rotas": {
+    "EQP01": [
+      "EQ0019",
+      "EQ0017",
+      "EQ0057",
+      "EQ0066",
+    ],
+    "EQP02": [
+      "EQ0099",
+      "EQ0070",
+      "EQ0002",
+      "EQ0086",
+      "EQ0027",
+      "EQ0036",
+      "EQ0093",
+    ],
+    "EQP03": [
+      "EQ0068",
+      "EQ0122",
+      "EQ0103",
+      "EQ0044",
+      "EQ0028",
+    ],
+    "EQP04": [
+      "EQ0062",
+      "EQ0111",
+      "EQ0127",
+      "EQ0016",
+      "EQ0082",
+    ],
+    "EQP05": [
+      "EQ0123",
+      "EQ0026",
+      "EQ0106",
+      "EQ0052",
+      "EQ0025",
+      "EQ0042",
+      "EQ0080",
+    ],
+  },
+}
+`;
+
+exports[`caracterização das regras atuais (exemplo Porto Alegre) > o exemplo continua com o mesmo volume 1`] = `96`;
+
+exports[`caracterização das regras atuais (exemplo Porto Alegre) > otimizarOrdem e atribuirManual 1`] = `
+[
+  "EQ0019",
+  "EQ0017",
+  "EQ0057",
+  "EQ0099",
+  "EQ0070",
+  "EQ0086",
+  "EQ0066",
+  "EQ0052",
+  "EQ0127",
+  "EQ0137",
+  "EQ0088",
+  "EQ0040",
+]
+`;
+
+exports[`caracterização das regras atuais (exemplo Porto Alegre) > otimizarOrdem e atribuirManual 2`] = `
+{
+  "EQP01": [
+    "EQ0019",
+    "EQ0017",
+    "EQ0057",
+    "EQ0099",
+    "EQ0070",
+    "EQ0086",
+    "EQ0066",
+    "EQ0052",
+    "EQ0127",
+    "EQ0137",
+    "EQ0088",
+    "EQ0040",
+  ],
+}
+`;
+
+exports[`caracterização das regras atuais (exemplo Porto Alegre) > prioridade · capacidade apertada (6 serviços, 40 km) 1`] = `
+{
+  "naoAtendidas": [
+    {
+      "idEquipamento": "EQ0062",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0025",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0053",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0106",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0074",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0103",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0007",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0111",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0027",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0028",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0044",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0079",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0128",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0082",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0093",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0036",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0090",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0034",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0114",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0029",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0031",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0049",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0077",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0075",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0138",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0010",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0073",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0022",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0018",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0085",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0101",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0104",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0129",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0043",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0032",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0033",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0003",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0023",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0087",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0134",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0055",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0120",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0001",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0110",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0016",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0080",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0095",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0047",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0020",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0050",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0126",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0133",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0139",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0038",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0116",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0014",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0068",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0125",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0004",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0021",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0084",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0094",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0009",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0097",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0135",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0081",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0030",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0117",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0006",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0105",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0112",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0015",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0061",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0107",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0048",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0108",
+      "motivo": "Limite de serviços",
+    },
+  ],
+  "rotas": {
+    "EQP01": [
+      "EQ0019",
+      "EQ0066",
+      "EQ0099",
+    ],
+    "EQP02": [
+      "EQ0070",
+      "EQ0002",
+      "EQ0086",
+      "EQ0088",
+    ],
+    "EQP03": [
+      "EQ0054",
+      "EQ0040",
+      "EQ0131",
+      "EQ0127",
+    ],
+    "EQP04": [
+      "EQ0137",
+      "EQ0039",
+      "EQ0057",
+      "EQ0017",
+    ],
+    "EQP05": [
+      "EQ0123",
+      "EQ0026",
+      "EQ0042",
+      "EQ0052",
+      "EQ0122",
+    ],
+  },
+}
+`;
+
+exports[`caracterização das regras atuais (exemplo Porto Alegre) > prioridade · duas equipes 1`] = `
+{
+  "naoAtendidas": [
+    {
+      "idEquipamento": "EQ0127",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0070",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0086",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0131",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0002",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0042",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0122",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0062",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0025",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0054",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0123",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0053",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0106",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0074",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0103",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0007",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0111",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0027",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0028",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0044",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0079",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0128",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0082",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0093",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0036",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0090",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0034",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0114",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0029",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0031",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0049",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0077",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0075",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0138",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0010",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0073",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0022",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0018",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0085",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0101",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0104",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0129",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0043",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0032",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0033",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0003",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0023",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0087",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0134",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0055",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0120",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0001",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0110",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0016",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0080",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0095",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0039",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0047",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0020",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0050",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0126",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0133",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0139",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0038",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0116",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0014",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0068",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0125",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0004",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0021",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0084",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0094",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0009",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0097",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0135",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0081",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0030",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0117",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0006",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0105",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0112",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0015",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0061",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0107",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0048",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0108",
+      "motivo": "Limite de serviços",
+    },
+  ],
+  "rotas": {
+    "EQP01": [
+      "EQ0137",
+      "EQ0088",
+      "EQ0019",
+      "EQ0066",
+      "EQ0040",
+    ],
+    "EQP02": [
+      "EQ0099",
+      "EQ0057",
+      "EQ0017",
+      "EQ0026",
+      "EQ0052",
+    ],
+  },
+}
+`;
+
+exports[`caracterização das regras atuais (exemplo Porto Alegre) > prioridade · jornada curta (3 h) 1`] = `
+{
+  "naoAtendidas": [
+    {
+      "idEquipamento": "EQ0057",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0086",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0131",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0002",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0042",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0122",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0062",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0025",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0054",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0123",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0053",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0106",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0074",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0103",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0007",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0111",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0027",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0028",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0044",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0079",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0128",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0093",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0036",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0090",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0034",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0114",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0029",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0031",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0049",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0077",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0075",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0138",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0010",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0073",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0022",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0018",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0085",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0101",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0104",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0129",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0043",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0032",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0033",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0003",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0023",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0087",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0134",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0055",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0120",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0001",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0110",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0016",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0080",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0095",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0047",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0020",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0050",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0126",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0133",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0139",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0038",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0116",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0014",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0068",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0125",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0004",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0021",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0084",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0094",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0009",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0097",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0135",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0081",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0030",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0117",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0006",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0105",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0112",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0015",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0061",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0107",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0048",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0108",
+      "motivo": "Jornada",
+    },
+  ],
+  "rotas": {
+    "EQP01": [
+      "EQ0019",
+      "EQ0066",
+    ],
+    "EQP02": [
+      "EQ0099",
+      "EQ0017",
+      "EQ0039",
+    ],
+    "EQP03": [
+      "EQ0040",
+      "EQ0082",
+      "EQ0127",
+    ],
+    "EQP04": [
+      "EQ0137",
+      "EQ0088",
+    ],
+    "EQP05": [
+      "EQ0052",
+      "EQ0026",
+      "EQ0070",
+    ],
+  },
+}
+`;
+
+exports[`caracterização das regras atuais (exemplo Porto Alegre) > prioridade · padrão (5 equipes, 10 serviços, 120 km) 1`] = `
+{
+  "naoAtendidas": [
+    {
+      "idEquipamento": "EQ0103",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0007",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0111",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0027",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0028",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0044",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0079",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0128",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0093",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0036",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0090",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0034",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0114",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0031",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0049",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0077",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0075",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0138",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0010",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0022",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0018",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0085",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0101",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0104",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0129",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0043",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0032",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0033",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0003",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0023",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0087",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0134",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0055",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0120",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0001",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0110",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0080",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0095",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0039",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0047",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0020",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0050",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0126",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0133",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0139",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0038",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0116",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0014",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0068",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0125",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0004",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0021",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0084",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0094",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0009",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0097",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0135",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0081",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0030",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0117",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0006",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0105",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0112",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0015",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0061",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0107",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0048",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0108",
+      "motivo": "Jornada",
+    },
+  ],
+  "rotas": {
+    "EQP01": [
+      "EQ0019",
+      "EQ0017",
+      "EQ0057",
+      "EQ0066",
+    ],
+    "EQP02": [
+      "EQ0099",
+      "EQ0070",
+      "EQ0002",
+      "EQ0086",
+      "EQ0082",
+      "EQ0074",
+    ],
+    "EQP03": [
+      "EQ0054",
+      "EQ0040",
+      "EQ0131",
+      "EQ0053",
+      "EQ0122",
+      "EQ0029",
+    ],
+    "EQP04": [
+      "EQ0088",
+      "EQ0137",
+      "EQ0062",
+      "EQ0127",
+      "EQ0073",
+    ],
+    "EQP05": [
+      "EQ0123",
+      "EQ0026",
+      "EQ0106",
+      "EQ0052",
+      "EQ0025",
+      "EQ0042",
+      "EQ0016",
+    ],
+  },
+}
+`;
+
+exports[`caracterização das regras atuais (exemplo Porto Alegre) > respeita paradas travadas 1`] = `
+{
+  "naoAtendidas": [
+    {
+      "idEquipamento": "EQ0103",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0007",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0111",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0027",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0028",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0044",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0079",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0128",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0082",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0093",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0036",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0090",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0034",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0114",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0031",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0049",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0077",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0138",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0010",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0022",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0018",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0085",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0101",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0104",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0129",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0043",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0032",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0033",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0003",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0023",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0087",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0134",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0055",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0120",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0001",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0110",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0016",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0080",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0095",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0039",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0047",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0020",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0050",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0126",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0133",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0139",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0038",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0116",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0014",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0068",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0125",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0004",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0021",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0084",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0094",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0009",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0097",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0135",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0081",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0030",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0117",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0006",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0105",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0112",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0015",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0061",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0107",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0048",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0108",
+      "motivo": "Limite de serviços",
+    },
+  ],
+  "rotas": {
+    "EQP01": [
+      "EQ0019",
+      "EQ0017",
+      "EQ0099",
+      "EQ0066",
+      "EQ0052",
+      "EQ0040",
+    ],
+    "EQP02": [
+      "EQ0070",
+      "EQ0002",
+      "EQ0086",
+      "EQ0057",
+      "EQ0073",
+    ],
+    "EQP03": [
+      "EQ0054",
+      "EQ0131",
+      "EQ0075",
+      "EQ0122",
+      "EQ0106",
+      "EQ0074",
+    ],
+    "EQP04": [
+      "EQ0088",
+      "EQ0137",
+      "EQ0062",
+      "EQ0127",
+      "EQ0029",
+    ],
+    "EQP05": [
+      "EQ0053",
+      "EQ0123",
+      "EQ0026",
+      "EQ0025",
+      "EQ0042",
+    ],
+  },
+}
+`;
+
+exports[`caracterização das regras atuais (exemplo Porto Alegre) > retorno à base altera a ordem de forma estável 1`] = `
+{
+  "naoAtendidas": [
+    {
+      "idEquipamento": "EQ0103",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0007",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0111",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0027",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0028",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0044",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0079",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0128",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0082",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0093",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0036",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0090",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0034",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0114",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0029",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0031",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0049",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0077",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0075",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0138",
+      "motivo": "Limite de serviços",
+    },
+    {
+      "idEquipamento": "EQ0010",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0073",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0022",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0018",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0085",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0101",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0104",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0129",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0043",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0032",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0033",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0003",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0023",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0087",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0134",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0055",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0120",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0001",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0110",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0080",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0039",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0020",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0050",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0126",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0133",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0139",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0038",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0116",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0014",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0068",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0125",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0004",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0021",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0084",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0094",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0009",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0097",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0135",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0081",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0030",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0117",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0006",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0105",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0112",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0015",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0061",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0107",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0048",
+      "motivo": "Jornada",
+    },
+    {
+      "idEquipamento": "EQ0108",
+      "motivo": "Jornada",
+    },
+  ],
+  "rotas": {
+    "EQP01": [
+      "EQ0019",
+      "EQ0017",
+      "EQ0057",
+      "EQ0066",
+    ],
+    "EQP02": [
+      "EQ0099",
+      "EQ0070",
+      "EQ0095",
+      "EQ0086",
+      "EQ0002",
+      "EQ0074",
+    ],
+    "EQP03": [
+      "EQ0054",
+      "EQ0040",
+      "EQ0131",
+      "EQ0053",
+      "EQ0122",
+      "EQ0047",
+    ],
+    "EQP04": [
+      "EQ0088",
+      "EQ0062",
+      "EQ0127",
+      "EQ0016",
+      "EQ0137",
+    ],
+    "EQP05": [
+      "EQ0123",
+      "EQ0026",
+      "EQ0042",
+      "EQ0025",
+      "EQ0052",
+      "EQ0106",
+    ],
+  },
+}
+`;
