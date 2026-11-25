@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import type { Configuracao, Equipe, Parada } from "@/lib/domain/types";
 import { parseNumero } from "@/lib/excel/normalize";
 import { OBJETIVOS, PERFIS, perfilPorId, programar } from "@/lib/scheduling";
+import { FAIXAS_SLA_PADRAO, slaAtivo } from "@/lib/scheduling/sla";
 import { criarContexto, type Contexto } from "@/lib/scheduling/contexto";
 import { metricasDaRota } from "@/lib/scheduling/metricas";
 import { folgaPorSla } from "@/lib/travel/ajustes";
@@ -49,6 +50,9 @@ export function AutoRoteirizarDialog({
   const ctxExibicao = useContextoMotor();
   const [gerando, setGerando] = useState(false);
   const [resultados, setResultados] = useState<OpcaoRoteirizacao[] | null>(null);
+  // Estabilidade: ao reotimizar com um plano já montado, o perfil otimizado evita mudar atribuições.
+  const temPlano = Object.values(rotas).some((ids) => ids.length > 0);
+  const [manterPlano, setManterPlano] = useState(true);
   const ativas = equipes.filter((e) => e.ativa);
   const nTravadas = Object.values(rotas)
     .flat()
@@ -123,6 +127,8 @@ export function AutoRoteirizarDialog({
           viagem: vd.viagem,
           folgaViagem,
           clima,
+          dataPlano: dataLocal(s.programacao.data),
+          planoAnterior: temPlano && manterPlano ? s.rotas : undefined,
         });
         return { rotas: r.rotas, naoAtendidas: r.naoAtendidas, criterio: id, tempoMs: r.tempoMs };
       };
@@ -199,15 +205,55 @@ export function AutoRoteirizarDialog({
             }}
           />
         )}
-        <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-2">
-          <Switch
-            id="retorno"
-            checked={cfg.retornarBase}
-            onCheckedChange={(v) => setCfg({ retornarBase: v })}
-          />
-          <Label htmlFor="retorno" className="text-sm font-normal">
-            Contar a volta à base no KM e no tempo
-          </Label>
+        <div className="grid gap-2 rounded-md bg-muted px-3 py-2 sm:grid-cols-2">
+          <div className="flex items-center gap-2">
+            <Switch
+              id="retorno"
+              checked={cfg.retornarBase}
+              onCheckedChange={(v) => setCfg({ retornarBase: v })}
+            />
+            <Label htmlFor="retorno" className="text-sm font-normal">
+              Contar a volta à base no KM e no tempo
+            </Label>
+          </div>
+          <label
+            className="flex items-center gap-2 text-sm"
+            title="Parte da jornada que o planejamento deixa livre para urgências que chegarem durante o dia"
+          >
+            Reservar
+            <Input
+              type="number"
+              min={0}
+              max={50}
+              step={5}
+              className="h-8 w-16 tabular text-sm"
+              value={cfg.reservaUrgenciaPct ?? 0}
+              onChange={(e) => {
+                const n = parseNumero(e.target.value);
+                if (n !== null && n >= 0 && n <= 50) {
+                  setCfg({ reservaUrgenciaPct: n });
+                  setResultados(null);
+                }
+              }}
+            />
+            % da jornada para urgências
+          </label>
+          {temPlano && (
+            <div className="flex items-center gap-2 sm:col-span-2">
+              <Switch
+                id="manter"
+                checked={manterPlano}
+                onCheckedChange={(v) => {
+                  setManterPlano(v);
+                  setResultados(null);
+                }}
+              />
+              <Label htmlFor="manter" className="text-sm font-normal">
+                Manter o plano atual: ao reotimizar, evitar mudar a equipe das notas já combinadas
+                (perfil Otimizado)
+              </Label>
+            </div>
+          )}
         </div>
         {resultados && (
           <div className="grid gap-3 lg:grid-cols-3">
@@ -295,7 +341,62 @@ function EditorPesos({
         Peso 0 desliga o objetivo. "Atender o máximo" deve ficar alto para que nenhuma nota fique de
         fora por economia de km.
       </p>
+      <EditorSla cfg={cfg} setCfg={setCfg} />
     </section>
+  );
+}
+
+/** SLA dinâmico: bônus de prioridade conforme a folga até o prazo (perfil otimizado). */
+function EditorSla({
+  cfg,
+  setCfg,
+}: {
+  cfg: Configuracao;
+  setCfg: (c: Partial<Configuracao>) => void;
+}) {
+  const faixas = cfg.faixasSla ?? FAIXAS_SLA_PADRAO;
+  const rotulo = (d: number) => (d <= 0 ? "Vence até o dia" : `Vence em até ${d} dia(s)`);
+  const setBonus = (i: number, bonus: number) =>
+    setCfg({ faixasSla: faixas.map((f, k) => (k === i ? { ...f, bonus } : f)) });
+  return (
+    <div className="mt-3 border-t pt-3">
+      <div className="flex items-center justify-between gap-2">
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          <Switch checked={slaAtivo(cfg)} onCheckedChange={(v) => setCfg({ slaDinamico: v })} />
+          Prioridade pelo prazo (SLA)
+        </label>
+        <Button variant="ghost" size="sm" onClick={() => setCfg({ faixasSla: undefined as never })}>
+          <RotateCcw className="h-3.5 w-3.5" /> Padrão
+        </Button>
+      </div>
+      <p className="mt-1 text-[11px] text-muted-foreground">
+        Prioridade efetiva = prioridade − bônus. Ex.: P3 que vence amanhã (−1,5) passa à frente de
+        P2 com prazo folgado.
+      </p>
+      {slaAtivo(cfg) && (
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {faixas.map((f, i) => (
+            <label key={i} className="block">
+              <span className="text-[10.5px] uppercase tracking-wide text-muted-foreground">
+                {rotulo(f.ateDias)}
+              </span>
+              <Input
+                type="number"
+                min={0}
+                max={5}
+                step={0.5}
+                className="h-8 tabular text-sm"
+                value={f.bonus}
+                onChange={(e) => {
+                  const n = parseNumero(e.target.value);
+                  if (n !== null && n >= 0 && n <= 5) setBonus(i, n);
+                }}
+              />
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 

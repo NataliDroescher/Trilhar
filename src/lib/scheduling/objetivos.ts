@@ -15,6 +15,7 @@
 import type { Parada } from "@/lib/domain/types";
 import type { CodigoObjetivo } from "./modelo";
 import type { RotaSimulada } from "./simulacao";
+import { PRIORIDADE_MINIMA, prioridadeDe } from "./sla";
 
 export type Custos = Record<CodigoObjetivo, number>;
 
@@ -42,23 +43,28 @@ export const OBJETIVOS: { codigo: CodigoObjetivo; nome: string; descricao: strin
     nome: "Evitar superqualificação",
     descricao: "Não usar equipe muito qualificada em serviço simples",
   },
+  {
+    codigo: "estabilidade",
+    nome: "Estabilidade do plano",
+    descricao: "Ao reotimizar, evita mudar a equipe de notas já combinadas",
+  },
 ];
 
-/** Urgência por prioridade (1 = mais urgente). Peso por hora de atraso no dia. */
+/**
+ * Urgência por prioridade (1 = mais urgente): peso por hora de atraso no dia.
+ * P1 = 8, P2 = 4, P3 = 2, P4+ = 1; contínua para prioridades efetivas do SLA (até −2 = 64).
+ */
 export function urgenciaPorHora(prioridade: number): number {
-  if (prioridade <= 1) return 8;
-  if (prioridade === 2) return 4;
-  if (prioridade === 3) return 2;
-  return 1;
+  return 2 ** (4 - Math.min(4, Math.max(PRIORIDADE_MINIMA, prioridade)));
 }
 
-/** Valor de uma nota: quanto custa deixá-la sem atribuição. */
+/** Valor de uma nota: quanto custa deixá-la sem atribuição (P1 = 270, P2 = 90, P3 = 30, P4+ = 10). */
 export function valorNota(prioridade: number): number {
-  return 10 * 3 ** Math.max(0, 4 - Math.max(1, Math.min(4, Math.round(prioridade))));
+  return 10 * 3 ** (4 - Math.min(4, Math.max(PRIORIDADE_MINIMA, prioridade)));
 }
 
 export function valorVisita(v: Parada): number {
-  return v.notas.reduce((s, n) => s + valorNota(n.prioridade), 0);
+  return v.notas.reduce((s, n) => s + valorNota(prioridadeDe(n)), 0);
 }
 
 export interface CustosRota {
@@ -67,16 +73,21 @@ export interface CustosRota {
   horaExtra: number;
   preferenciaHorario: number;
   superqualificacao: number;
+  estabilidade: number;
   trabalhoMin: number;
 }
 
-export function custosRota(rota: RotaSimulada): CustosRota {
+/** `anterior`: equipe de cada visita no plano já combinado (para o objetivo de estabilidade). */
+export function custosRota(rota: RotaSimulada, anterior?: ReadonlyMap<string, string>): CustosRota {
   let prioridade = 0;
   let preferencia = 0;
   let superq = 0;
+  let mudancas = 0;
   for (const p of rota.passos) {
+    const antes = anterior?.get(p.visita.id);
+    if (antes !== undefined && antes !== rota.recurso.id) mudancas++;
     const horas = (p.inicioMin - rota.recurso.inicioMin) / 60;
-    for (const n of p.visita.notas) prioridade += urgenciaPorHora(n.prioridade) * horas;
+    for (const n of p.visita.notas) prioridade += urgenciaPorHora(prioridadeDe(n)) * horas;
     const pref = p.visita.preferencia;
     if (pref) {
       if (p.inicioMin < pref.inicioMin) preferencia += (pref.inicioMin - p.inicioMin) / 60;
@@ -93,11 +104,16 @@ export function custosRota(rota: RotaSimulada): CustosRota {
     horaExtra: rota.horaExtraMin / 60,
     preferenciaHorario: preferencia,
     superqualificacao: superq,
+    estabilidade: mudancas,
     trabalhoMin: rota.trabalhoMin,
   };
 }
 
-export function custosSolucao(rotas: CustosRota[], naoAtendidas: Iterable<Parada>): Custos {
+export function custosSolucao(
+  rotas: CustosRota[],
+  naoAtendidas: Iterable<Parada>,
+  anterior?: ReadonlyMap<string, string>,
+): Custos {
   const c: Custos = {
     naoAtendidas: 0,
     prioridade: 0,
@@ -106,15 +122,21 @@ export function custosSolucao(rotas: CustosRota[], naoAtendidas: Iterable<Parada
     equilibrio: 0,
     preferenciaHorario: 0,
     superqualificacao: 0,
+    estabilidade: 0,
   };
   for (const r of rotas) {
+    c.estabilidade += r.estabilidade;
     c.prioridade += r.prioridade;
     c.deslocamento += r.deslocamento;
     c.horaExtra += r.horaExtra;
     c.preferenciaHorario += r.preferenciaHorario;
     c.superqualificacao += r.superqualificacao;
   }
-  for (const v of naoAtendidas) c.naoAtendidas += valorVisita(v);
+  for (const v of naoAtendidas) {
+    c.naoAtendidas += valorVisita(v);
+    // nota que estava combinada e saiu do plano também é uma mudança
+    if (anterior?.has(v.id)) c.estabilidade++;
+  }
   if (rotas.length > 1) {
     const media = rotas.reduce((s, r) => s + r.trabalhoMin, 0) / rotas.length;
     c.equilibrio = rotas.reduce((s, r) => s + Math.abs(r.trabalhoMin - media), 0) / 60;

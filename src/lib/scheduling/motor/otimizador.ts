@@ -11,6 +11,7 @@
 import type { NaoAtendida, Parada, Rotas } from "@/lib/domain/types";
 import { compararDatas } from "@/lib/excel/buildDataset";
 import { criarRecurso, type Recurso } from "../contexto";
+import { prioridadeDe } from "../sla";
 import { valorVisita, type Custos, type CustosRota } from "../objetivos";
 import { compararCustos, type Perfil } from "../perfis";
 import { diagnosticarNaoAtendida } from "./diagnostico";
@@ -23,6 +24,7 @@ const CHAVES_ROTA = [
   "horaExtra",
   "preferenciaHorario",
   "superqualificacao",
+  "estabilidade",
 ] as const;
 
 export function custoRotaPonderado(c: CustosRota, perfil: Perfil): number {
@@ -35,7 +37,7 @@ export function custoRotaPonderado(c: CustosRota, perfil: Perfil): number {
 
 export function ordemPrioridade(a: Parada, b: Parada): number {
   return (
-    a.prioridade - b.prioridade ||
+    prioridadeDe(a) - prioridadeDe(b) ||
     valorVisita(b) - valorVisita(a) ||
     compararDatas(a.dataMaisAntiga, b.dataMaisAntiga) ||
     a.id.localeCompare(b.id)
@@ -73,7 +75,11 @@ export function construir(estado: EstadoSolucao, perfil: Perfil): void {
     custoRotaPonderado(estado.rotas.get(r.id)!.custos, perfil);
   const pendentes = [...estado.naoAtribuidas.values()].sort(ordemPrioridade);
   const faixas = new Map<number, Parada[]>();
-  for (const v of pendentes) faixas.set(v.prioridade, [...(faixas.get(v.prioridade) ?? []), v]);
+  for (const v of pendentes) {
+    // faixas de meia prioridade (o SLA gera prioridades efetivas fracionárias)
+    const f = Math.round(prioridadeDe(v) * 2) / 2;
+    faixas.set(f, [...(faixas.get(f) ?? []), v]);
+  }
 
   for (const faixa of [...faixas.keys()].sort((a, b) => a - b)) {
     let restantes = faixas.get(faixa)!;

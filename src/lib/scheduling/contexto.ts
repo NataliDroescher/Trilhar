@@ -15,6 +15,8 @@ export interface Recurso {
   /** undefined = estoque não controlado. */
   estoque?: Record<string, number> | undefined;
   raioMaxKm?: number | undefined;
+  /** Minutos da jornada reservados para urgências (o planejamento não pode ocupar). */
+  reservaMin: number;
 }
 
 /** Previsão do tempo para um local entre dois horários (null = sem previsão). */
@@ -34,6 +36,10 @@ export interface Contexto {
   folgaViagem?: ((v: Parada) => number) | undefined;
   /** Instante "agora" (para SLA). */
   agora: Date;
+  /** 00:00 do dia programado (SLA dinâmico, clima). */
+  dataPlano: Date;
+  /** Equipe de cada visita no plano já combinado (estabilidade ao reotimizar). */
+  planoAnterior?: ReadonlyMap<string, string> | undefined;
 }
 
 /** Viagem a velocidade constante a partir de uma função de distância (comportamento atual). */
@@ -53,6 +59,8 @@ export function criarContexto(
     clima?: ClimaFn | undefined;
     folgaViagem?: ((v: Parada) => number) | undefined;
     agora?: Date | undefined;
+    dataPlano?: Date | undefined;
+    planoAnterior?: ReadonlyMap<string, string> | undefined;
   } = {},
 ): Contexto {
   return {
@@ -62,6 +70,8 @@ export function criarContexto(
     clima: extra.clima,
     folgaViagem: extra.folgaViagem,
     agora: extra.agora ?? new Date(),
+    dataPlano: extra.dataPlano ?? new Date(new Date().setHours(0, 0, 0, 0)),
+    planoAnterior: extra.planoAnterior,
   };
 }
 
@@ -76,6 +86,8 @@ export function criarRecurso(equipe: Equipe, cfg: Configuracao): Recurso {
     habilidades: equipe.habilidades ?? {},
     estoque: equipe.estoque,
     raioMaxKm: equipe.raioMaxKm,
+    reservaMin:
+      (equipe.jornadaHoras * 60 * Math.min(50, Math.max(0, cfg.reservaUrgenciaPct ?? 0))) / 100,
   };
 }
 

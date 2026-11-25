@@ -4,6 +4,8 @@ import { fmtDuracao, fmtKm } from "@/lib/domain/format";
 import type { MetricasRota } from "@/lib/routing/metrics";
 import { cn } from "@/lib/utils";
 
+import { useAppStore } from "@/store/useAppStore";
+
 export function MetricasEquipe({
   equipe,
   m,
@@ -13,6 +15,8 @@ export function MetricasEquipe({
   m: MetricasRota;
   compacto?: boolean;
 }) {
+  const reservaPct = useAppStore((s) => s.cfg.reservaUrgenciaPct ?? 0);
+  const reservaMin = (equipe.jornadaHoras * 60 * reservaPct) / 100;
   const itens = [
     {
       rotulo: "Serviços",
@@ -31,9 +35,9 @@ export function MetricasEquipe({
     {
       rotulo: "Tempo",
       valor: fmtDuracao(m.tempoTotalMin),
-      limite: fmtDuracao(equipe.jornadaHoras * 60),
+      limite: fmtDuracao(equipe.jornadaHoras * 60 - reservaMin) + (reservaMin ? " (reserva)" : ""),
       viol: m.violacoes.jornada,
-      pct: m.tempoTotalMin / Math.max(1, equipe.jornadaHoras * 60),
+      pct: m.tempoTotalMin / Math.max(1, equipe.jornadaHoras * 60 - reservaMin),
     },
   ];
   const esperaMin = Math.max(0, m.tempoTotalMin - m.servicoMin - m.deslocamentoMin);

@@ -263,7 +263,9 @@ describe("perfis legados com restrições novas", () => {
 
 describe("motor otimizado no exemplo de Porto Alegre", () => {
   const { dataset } = carregarExemplo();
-  const cfg = { ...CONFIG_PADRAO, perfilId: "otimizado" };
+  // Comparação com a regra original pela prioridade cadastrada: SLA dinâmico desligado aqui
+  // (com ele, notas vencidas de prioridade menor podem passar à frente — ver sla.test.ts).
+  const cfg = { ...CONFIG_PADRAO, perfilId: "otimizado", slaDinamico: false };
   const dist = provedorLinhaReta(cfg.fatorCorrecao).distanciaKm;
 
   it("nunca viola restrição dura e atende ao menos tantas notas de prioridade 1–2 quanto a regra de prioridade", () => {

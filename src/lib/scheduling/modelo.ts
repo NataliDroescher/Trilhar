@@ -120,4 +120,5 @@ export type CodigoObjetivo =
   | "horaExtra"
   | "equilibrio"
   | "preferenciaHorario"
-  | "superqualificacao";
+  | "superqualificacao"
+  | "estabilidade";

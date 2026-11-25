@@ -33,6 +33,8 @@ export interface Nota {
   dependeDe?: string[];
   /** Prazo explícito da nota; se ausente, dataAbertura + prazoDias. */
   dataLimite?: Date | null;
+  /** Prioridade considerando o prazo restante (SLA dinâmico); calculada pelo motor. */
+  prioridadeEfetiva?: number | undefined;
 }
 
 /** Nota já concluída/executada (vem da planilha de notas; não entra na roteirização). */
@@ -71,6 +73,8 @@ export interface Parada extends LatLng {
   dependeDe?: string[];
   /** Prazo (SLA) mais próximo entre as notas. */
   prazo?: Date | null;
+  /** Menor prioridade efetiva entre as notas (SLA dinâmico); calculada pelo motor. */
+  prioridadeEfetiva?: number | undefined;
 }
 
 export interface EquipeFonte {
@@ -115,6 +119,12 @@ export interface Configuracao {
   multiplicadorNivel?: Record<number, number>;
   /** O que fazer com nota sensível ao clima quando não há previsão disponível. */
   climaSemPrevisao?: "permitir" | "bloquear";
+  /** SLA dinâmico: prioridade efetiva pelo prazo restante (perfil otimizado). Padrão: ligado. */
+  slaDinamico?: boolean;
+  /** Faixas de bônus do SLA (folga em dias → bônus). Ausente = FAIXAS_SLA_PADRAO. */
+  faixasSla?: { ateDias: number; bonus: number }[];
+  /** % da jornada reservada para urgências (não ocupada pelo planejamento). Padrão 0. */
+  reservaUrgenciaPct?: number;
   /** Provedor de tempo de viagem: linha_reta | ors | osrm. */
   provedorViagem?: "linha_reta" | "ors" | "osrm";
 }

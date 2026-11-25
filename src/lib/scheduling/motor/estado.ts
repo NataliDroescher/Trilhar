@@ -70,7 +70,12 @@ export class EstadoSolucao {
       this.ctx,
       this.temDependencias ? this.liberacao : undefined,
     );
-    return { visitas, sim, custos: custosRota(sim), violacoes: verificarRota(sim, this.ctx) };
+    return {
+      visitas,
+      sim,
+      custos: custosRota(sim, this.ctx.planoAnterior),
+      violacoes: verificarRota(sim, this.ctx),
+    };
   }
 
   rota(id: string): Parada[] {
@@ -84,7 +89,11 @@ export class EstadoSolucao {
     const lista: CustosRota[] = [];
     for (const r of this.recursos)
       lista.push((substituir?.get(r.id) ?? this.rotas.get(r.id)!).custos);
-    return custosSolucao(lista, naoAtribuidas ?? this.naoAtribuidas.values());
+    return custosSolucao(
+      lista,
+      naoAtribuidas ?? this.naoAtribuidas.values(),
+      this.ctx.planoAnterior,
+    );
   }
 
   /** Aplica rotas novas. Com dependências, re-simula até estabilizar e devolve as violações de precedência. */

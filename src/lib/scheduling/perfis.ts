@@ -20,6 +20,7 @@ const CODIGOS_OBJETIVO = [
   "equilibrio",
   "preferenciaHorario",
   "superqualificacao",
+  "estabilidade",
 ] as const satisfies readonly CodigoObjetivo[];
 
 export const esquemaPerfil = z.object({
@@ -81,6 +82,7 @@ export const PERFIS: Perfil[] = [
       { codigo: "equilibrio", peso: 0.5 },
       { codigo: "preferenciaHorario", peso: 2 },
       { codigo: "superqualificacao", peso: 0.5 },
+      { codigo: "estabilidade", peso: 5 },
     ],
   },
 ];

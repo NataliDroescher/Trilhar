@@ -65,7 +65,7 @@ por equipe (ex.: "Equipe Alfa: falta ELETRICA nível 3 (tem 2)").
 
 Objetivos: atender o máximo (ponderado pela prioridade), prioridade cedo no dia, menor
 deslocamento, menos hora extra, equilíbrio de carga, horário preferido do cliente, evitar
-equipe superqualificada. Cada perfil combina os objetivos por **soma ponderada** ou em
+equipe superqualificada e estabilidade do plano ao reotimizar. Cada perfil combina os objetivos por **soma ponderada** ou em
 **ordem lexicográfica**; os pesos não ficam fixos no código (perfil "Otimizado" aceita pesos
 na tela, e perfis por cliente podem ser validados com `esquemaPerfil`).
 
@@ -77,6 +77,22 @@ na tela, e perfis por cliente podem ser validados com `esquemaPerfil`).
 
 Os dois perfis originais produzem **exatamente** o mesmo resultado de antes quando as
 planilhas não têm as colunas novas — garantido por `src/test/lib/legado.snapshot.test.ts`.
+
+### Robustez do roteiro
+
+- **SLA dinâmico** (`sla.ts`, perfil Otimizado): prioridade efetiva = prioridade cadastrada − bônus
+  pela folga entre o fim do dia programado e o prazo da nota (`Data_Limite` ou abertura +
+  `Prazo_Dias`). Faixas padrão: vence até o dia/vencida −2,5; até 1 dia −1,5; até 3 dias −1; até
+  7 dias −0,5 — editáveis na tela. Ex.: P3 que vence amanhã (1,5) passa à frente de P2 folgada; entre
+  vencidas a ordem cadastrada se mantém (P1 vencida −1,5 à frente de P3 vencida 0,5). Os perfis
+  "Por prioridade" e "Por menor roteiro" não usam o SLA, para manter o comportamento original.
+- **Reserva para urgências**: % da jornada que o planejamento não ocupa (vale para todos os perfis;
+  padrão 0). O cartão da equipe mostra o limite já descontado.
+- **Estabilidade ao reotimizar**: com rotas já montadas, a opção "Manter o plano atual" faz o perfil
+  Otimizado penalizar cada nota que muda de equipe ou sai do plano (objetivo "Estabilidade do plano",
+  peso padrão 5). Travas continuam sendo a forma de fixar notas de vez.
+- Prioridade alta mais cedo no dia e "atender o máximo prioritário" quando falta capacidade são
+  objetivos do motor desde a Fase 2.
 
 ### Escolha do solver
 
