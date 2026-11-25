@@ -622,7 +622,7 @@ export default function MapaNotas() {
         </div>
       )}
 
-      {statusTracado !== "linha_reta" && Object.values(rotas).some((r) => r.length) && (
+      {Object.values(rotas).some((r) => r.length) && (
         <div
           className="mapa-controle-escuro absolute bottom-3 right-14 z-[500] rounded-lg border px-2.5 py-1.5 text-[11px] shadow-panel"
           title={erroTracado ?? undefined}
@@ -630,8 +630,12 @@ export default function MapaNotas() {
           {statusTracado === "carregando"
             ? "Traçando rotas pelas ruas…"
             : statusTracado === "ruas"
-              ? "Rotas pelas ruas · © OpenStreetMap contributors"
-              : "Traçado pelas ruas indisponível (linha reta)"}
+              ? erroTracado
+                ? `Rotas pelas ruas · ${erroTracado.split("\n").length} equipe(s) em linha reta (passe o mouse)`
+                : "Rotas pelas ruas · © OpenStreetMap contributors"
+              : statusTracado === "erro"
+                ? "Traçado pelas ruas indisponível (linha reta) · passe o mouse para ver o motivo"
+                : "Linha reta · para seguir as ruas, escolha OpenRouteService em Cadastros → Deslocamento"}
         </div>
       )}
 

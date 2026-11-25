@@ -78,6 +78,9 @@ interface Estado {
   /** Matriz de viagem do último cálculo (não persistida; o cache de pares é persistido à parte). */
   matrizViagem: MatrizDoDia | null;
   cadastrosAberto: string | null;
+  /** Padrão informado pelo servidor (TRAVEL_PROVIDER), usado quando o planejador não escolheu. Não é persistido. */
+  provedorPadraoServidor: "linha_reta" | "ors" | "osrm" | null;
+  setProvedorPadraoServidor: (p: "linha_reta" | "ors" | "osrm") => void;
   /** Área sendo desenhada no mapa e o item de ajuste que vai recebê-la. */
   desenhoArea: AlvoDesenho | null;
 
@@ -228,6 +231,8 @@ export const useAppStore = create<Estado>()(
       requisitosTipo: {},
       matrizViagem: null,
       cadastrosAberto: null,
+      provedorPadraoServidor: null,
+      setProvedorPadraoServidor: (provedorPadraoServidor) => set({ provedorPadraoServidor }),
       desenhoArea: null,
 
       setAjustesViagem: (patch) =>
@@ -453,11 +458,18 @@ export const useAppStore = create<Estado>()(
     }),
     {
       name: "roteirizador-notas:rascunho",
-      version: 2,
+      version: 3,
       // v1 → v2: configuração ganhou perfil, pesos e política de clima.
       migrate: (persistido, versao) => {
         const s = (persistido ?? {}) as Partial<Estado>;
         if (versao < 2) s.cfg = { ...CONFIG_PADRAO, ...(s.cfg ?? {}) };
+        // v2 → v3: "linha reta" podia ter sido gravada automaticamente (padrão do servidor lido
+        // antes da chave do ORS existir). Descarta para voltar a seguir o padrão do servidor.
+        if (versao < 3 && s.cfg?.provedorViagem === "linha_reta") {
+          const cfg = { ...s.cfg };
+          delete cfg.provedorViagem;
+          s.cfg = cfg;
+        }
         return s as Estado;
       },
       merge: (persistido, atual) => {
@@ -494,4 +506,11 @@ export function mapaAtribuicao(rotas: Rotas): Map<string, { equipeId: string; or
   for (const [eq, ids] of Object.entries(rotas))
     ids.forEach((id, i) => m.set(id, { equipeId: eq, ordem: i + 1 }));
   return m;
+}
+
+/** Provedor de viagem em uso: escolha do planejador ou, se não houver, o padrão do servidor. */
+export function provedorEfetivo(
+  s: Pick<Estado, "cfg" | "provedorPadraoServidor">,
+): "linha_reta" | "ors" | "osrm" {
+  return s.cfg.provedorViagem ?? s.provedorPadraoServidor ?? "linha_reta";
 }

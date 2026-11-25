@@ -11,7 +11,9 @@
  * cota-ors.json para sobreviver a reinícios.
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { parseEnv } from "node:util";
 import type { LatLng } from "@/lib/domain/types";
 import { osrmResponde } from "./osrmSetup";
 import { LimitadorCota, type EstadoCota } from "@/lib/travel/limitador";
@@ -25,16 +27,26 @@ import {
   type TravelTimeProvider,
 } from "@/lib/travel/tipos";
 
-// Execução local: carrega o .env do projeto (o Vite só expõe as variáveis VITE_* ao navegador).
-// Variáveis já definidas no ambiente têm precedência.
-let envCarregado = false;
+// Execução local: lê o .env do projeto (o Vite só expõe as variáveis VITE_* ao navegador) e o
+// relê quando o arquivo muda — assim uma chave gravada depois que o app subiu já vale.
+// Variáveis definidas no ambiente do sistema antes de o app subir têm precedência.
+const doSistema = new Set(Object.keys(process.env));
+let mtimeEnv = -1;
 function carregarEnvLocal() {
-  if (envCarregado) return;
-  envCarregado = true;
+  const arquivo = path.resolve(process.cwd(), ".env");
+  let mtime = 0;
   try {
-    process.loadEnvFile(path.resolve(process.cwd(), ".env"));
+    mtime = statSync(arquivo).mtimeMs;
   } catch {
-    /* sem .env: usa só o ambiente */
+    return; // sem .env: usa só o ambiente
+  }
+  if (mtime === mtimeEnv) return;
+  mtimeEnv = mtime;
+  try {
+    const valores = parseEnv(readFileSync(arquivo, "utf8"));
+    for (const [k, v] of Object.entries(valores)) if (!doSistema.has(k)) process.env[k] = v;
+  } catch {
+    /* .env ilegível: mantém o que já havia */
   }
 }
 

@@ -78,7 +78,9 @@ function Provedor() {
       .finally(() => setVerificando(false));
   };
   useEffect(verificar, []);
-  const atual: ProvedorViagemId = cfg.provedorViagem ?? info?.padrao ?? "linha_reta";
+  const padraoServidor = useAppStore((s) => s.provedorPadraoServidor);
+  const atual: ProvedorViagemId =
+    cfg.provedorViagem ?? padraoServidor ?? info?.padrao ?? "linha_reta";
   return (
     <Secao
       titulo="Tempo de viagem"

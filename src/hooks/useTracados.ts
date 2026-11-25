@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { LatLng, Parada } from "@/lib/domain/types";
 import { chaveTracado, dividirEmTrechos } from "@/lib/travel/tracado";
 import { tracadoRotaFn } from "@/lib/travel/viagem.functions";
-import { useAppStore } from "@/store/useAppStore";
+import { provedorEfetivo, useAppStore } from "@/store/useAppStore";
 
 export interface TracadoEquipe {
   /** Um trecho (lista de coordenadas pelas ruas) por perna: base→1ª parada, 1ª→2ª, … */
@@ -15,6 +15,8 @@ export type StatusTracado = "linha_reta" | "carregando" | "ruas" | "erro";
 
 const CHAVE_LS = "roteirizador-notas:tracados";
 const memoria = new Map<string, LatLng[]>();
+/** Falhas por sequência: não tenta de novo a mesma rota até ela mudar (evita repetir erro e gastar cota). */
+const falhas = new Map<string, string>();
 let carregadoLS = false;
 
 function lerLS() {
@@ -58,7 +60,7 @@ export function useTracados(paradasPorId: Map<string, Parada>): {
 } {
   const equipes = useAppStore((s) => s.equipes);
   const rotas = useAppStore((s) => s.rotas);
-  const provedor = useAppStore((s) => s.cfg.provedorViagem) ?? "linha_reta";
+  const provedor = useAppStore(provedorEfetivo);
   const retornar = useAppStore((s) => s.cfg.retornarBase);
   const [versao, setVersao] = useState(0);
   const [status, setStatus] = useState<StatusTracado>("linha_reta");
@@ -94,32 +96,41 @@ export function useTracados(paradasPorId: Map<string, Parada>): {
       return;
     }
     lerLS();
-    const faltam = pedidos.filter((p) => !memoria.has(p.chave));
+    const nomes = new Map(useAppStore.getState().equipes.map((e) => [e.id, e.nome]));
+    // Resume o resultado: rotas pelas ruas, e quais equipes ficaram em linha reta (com o motivo).
+    const concluir = () => {
+      const falhou = pedidos.filter((p) => falhas.has(p.chave));
+      const ok = pedidos.filter((p) => memoria.has(p.chave));
+      setStatus(ok.length ? "ruas" : falhou.length ? "erro" : "linha_reta");
+      setErro(
+        falhou.length
+          ? falhou
+              .map((p) => `${nomes.get(p.equipeId) ?? p.equipeId}: ${falhas.get(p.chave)}`)
+              .join("\n")
+          : null,
+      );
+    };
+    const faltam = pedidos.filter((p) => !memoria.has(p.chave) && !falhas.has(p.chave));
     if (!faltam.length) {
-      setStatus(pedidos.length ? "ruas" : "linha_reta");
+      concluir();
       return;
     }
     let cancelado = false;
     setStatus("carregando");
     const t = setTimeout(async () => {
-      try {
-        for (const p of faltam) {
-          if (cancelado) return;
+      // Uma equipe com problema não impede o traçado das demais.
+      for (const p of faltam) {
+        if (cancelado) return;
+        try {
           const g = await tracadoRotaFn({ data: { provedor, pontos: p.pontos } });
           memoria.set(p.chave, g);
           setVersao((v) => v + 1);
-        }
-        gravarLS();
-        if (!cancelado) {
-          setStatus("ruas");
-          setErro(null);
-        }
-      } catch (e) {
-        if (!cancelado) {
-          setStatus("erro");
-          setErro(e instanceof Error ? e.message : String(e));
+        } catch (e) {
+          falhas.set(p.chave, e instanceof Error ? e.message : String(e));
         }
       }
+      gravarLS();
+      if (!cancelado) concluir();
     }, 400); // espera o usuário parar de arrastar/reordenar
     return () => {
       cancelado = true;

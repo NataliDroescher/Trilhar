@@ -44,7 +44,7 @@ import type { Equipe, Parada } from "@/lib/domain/types";
 import type { Trecho } from "@/lib/routing/metrics";
 import { temViolacao } from "@/lib/routing/metrics";
 import { useParadasPorId, useRoteiros, type RoteiroEquipe } from "@/hooks/useRoteiro";
-import { useAppStore } from "@/store/useAppStore";
+import { provedorEfetivo, useAppStore } from "@/store/useAppStore";
 import { cn } from "@/lib/utils";
 import { MetricasEquipe } from "./MetricasEquipe";
 import { PrioridadeBadge } from "./PrioridadeBadge";
@@ -60,7 +60,7 @@ export function PainelRoteiros() {
   const alternarComparacao = useAppStore((s) => s.alternarComparacao);
   const porId = useParadasPorId();
   const matrizViagem = useAppStore((s) => s.matrizViagem);
-  const provedor = useAppStore((s) => s.cfg.provedorViagem) ?? "linha_reta";
+  const provedor = useAppStore(provedorEfetivo);
   const visiveis = roteiros.filter((r) => r.paradas.length || r.equipe.ativa);
   const totais = useMemo(
     () =>

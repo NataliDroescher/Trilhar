@@ -86,6 +86,7 @@ export function AutoRoteirizarDialog({
       // Sem escolha na tela, segue o padrão do servidor (TRAVEL_PROVIDER no .env).
       const provedor =
         cfg.provedorViagem ??
+        s.provedorPadraoServidor ??
         (await infoViagemFn().catch(() => ({ padrao: "linha_reta" as const }))).padrao;
       let matriz = null;
       if (provedor !== "linha_reta") {

@@ -79,6 +79,9 @@ export function provedorOrs(opts: {
         body: JSON.stringify({
           coordinates: pontos.map((p) => [p.lng, p.lat]),
           instructions: false,
+          // -1 = sem limite para "encaixar" o ponto na rua mais próxima. O padrão do ORS é 350 m,
+          // e bases/equipamentos fora da malha viária (ilhas, áreas rurais) fariam a rota falhar.
+          radiuses: pontos.map(() => -1),
         }),
       });
       if (res.status === 429) throw new ErroCota("OpenRouteService: cota de rotas excedida (429).");

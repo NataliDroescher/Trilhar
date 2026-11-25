@@ -45,22 +45,58 @@ describe("traçado das rotas", () => {
       async () =>
         new Response(
           JSON.stringify({
-            features: [{ geometry: { coordinates: [[-51.2, -30], [-51.21, -30.005], [-51.22, -30.01]] } }],
+            features: [
+              {
+                geometry: {
+                  coordinates: [
+                    [-51.2, -30],
+                    [-51.21, -30.005],
+                    [-51.22, -30.01],
+                  ],
+                },
+              },
+            ],
           }),
         ),
     );
-    const g = await provedorOrs({ apiKey: "k", fetch }).tracado!([p(-30, -51.2), p(-30.01, -51.22)]);
+    const g = await provedorOrs({ apiKey: "k", fetch }).tracado!([
+      p(-30, -51.2),
+      p(-30.01, -51.22),
+    ]);
     expect(g).toEqual([p(-30, -51.2), p(-30.005, -51.21), p(-30.01, -51.22)]);
     expect((fetch.mock.calls[0] as unknown as [string])[0]).toBe(
       "https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson",
     );
+    // pontos fora da malha viária (ex.: base numa ilha) são encaixados na rua mais próxima
+    const corpo = JSON.parse(
+      (fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string,
+    );
+    expect(corpo.radiuses).toEqual([-1, -1]);
   });
 
   it("OSRM: lê a geometria de /route", async () => {
     const fetch = vi.fn(
-      async () => new Response(JSON.stringify({ code: "Ok", routes: [{ geometry: { coordinates: [[-51.2, -30], [-51.22, -30.01]] } }] })),
+      async () =>
+        new Response(
+          JSON.stringify({
+            code: "Ok",
+            routes: [
+              {
+                geometry: {
+                  coordinates: [
+                    [-51.2, -30],
+                    [-51.22, -30.01],
+                  ],
+                },
+              },
+            ],
+          }),
+        ),
     );
-    const g = await provedorOsrm({ url: "http://localhost:5000", fetch }).tracado!([p(-30, -51.2), p(-30.01, -51.22)]);
+    const g = await provedorOsrm({ url: "http://localhost:5000", fetch }).tracado!([
+      p(-30, -51.2),
+      p(-30.01, -51.22),
+    ]);
     expect(g).toEqual([p(-30, -51.2), p(-30.01, -51.22)]);
     expect((fetch.mock.calls[0] as unknown as [string])[0]).toContain("/route/v1/driving/");
   });
