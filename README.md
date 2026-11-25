@@ -96,7 +96,7 @@ dia. Provedores, escolhidos em **Cadastros → Deslocamento**:
 | Provedor | Configuração | Limites |
 |---|---|---|
 | Linha reta × fator | nenhuma (padrão) | — |
-| OpenRouteService | `ORS_API_KEY` (plano gratuito em account.heigit.org) | ~500 matrizes/dia, 40/min, até 3.500 pares por requisição — confira no painel da sua conta e ajuste `ORS_MATRIZ_*` |
+| OpenRouteService | `ORS_API_KEY` (plano gratuito em account.heigit.org); endpoint `api.heigit.org/openrouteservice` (`ORS_URL_BASE`) — o domínio antigo `api.openrouteservice.org` foi desligado em 28/09/2026 | ~500 matrizes/dia, 40/min, até 3.500 pares por requisição — confira no painel da sua conta e ajuste `ORS_MATRIZ_*` |
 | OSRM autohospedado | `OSRM_URL` (ver `docker/osrm/`) | sem cota; `--max-table-size` do servidor |
 
 - A matriz é pedida em blocos que respeitam o limite por requisição e só para os pares que

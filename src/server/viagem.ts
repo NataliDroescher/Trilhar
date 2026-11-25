@@ -65,7 +65,11 @@ function provedorRemoto(id: ProvedorViagemId): TravelTimeProvider | null {
   if (id === "ors") {
     const apiKey = env("ORS_API_KEY");
     return apiKey
-      ? provedorOrs({ apiKey, maxElementos: num("ORS_MATRIZ_MAX_ELEMENTOS", 3500) })
+      ? provedorOrs({
+          apiKey,
+          maxElementos: num("ORS_MATRIZ_MAX_ELEMENTOS", 3500),
+          urlBase: env("ORS_URL_BASE"),
+        })
       : null;
   }
   if (id === "osrm") {

@@ -1,7 +1,8 @@
 /**
  * Implementações de TravelTimeProvider. Recebem `fetch` por injeção (testes usam um falso).
  *
- * OpenRouteService — plano gratuito (Standard), endpoint /v2/matrix:
+ * OpenRouteService — plano gratuito (Standard), endpoint /v2/matrix em api.heigit.org/openrouteservice
+ *   (o domínio antigo api.openrouteservice.org foi desligado em 28/09/2026 e responde 410):
  *   - até 3.500 pares origem × destino por requisição (ex.: 59 × 59);
  *   - cota padrão de 500 matrizes/dia e 40/minuto (confira no painel da conta: account.heigit.org);
  *   - a chave fica só no servidor (ORS_API_KEY).
@@ -47,21 +48,26 @@ export function provedorLinhaRetaMatriz(
   };
 }
 
+export const URL_ORS_PADRAO = "https://api.heigit.org/openrouteservice";
+
 export function provedorOrs(opts: {
   apiKey: string;
   fetch?: Fetch;
   maxElementos?: number;
   perfil?: string;
+  /** Base da API. api.openrouteservice.org foi desligado em 28/09/2026; o atual é api.heigit.org. */
+  urlBase?: string | undefined;
 }): TravelTimeProvider {
   const f = opts.fetch ?? fetch;
   const perfil = opts.perfil ?? "driving-car";
+  const base = (opts.urlBase ?? URL_ORS_PADRAO).replace(/\/+$/, "");
   return {
     id: "ors",
     nome: "OpenRouteService",
     blocoMaximo: Math.floor(Math.sqrt(opts.maxElementos ?? 3500)),
     async calcular(origens, destinos) {
       const locations = [...origens, ...destinos].map((p) => [p.lng, p.lat]);
-      const res = await f(`https://api.openrouteservice.org/v2/matrix/${perfil}`, {
+      const res = await f(`${base}/v2/matrix/${perfil}`, {
         method: "POST",
         headers: {
           Authorization: opts.apiKey,
@@ -78,6 +84,10 @@ export function provedorOrs(opts: {
       });
       if (res.status === 429)
         throw new ErroCota("OpenRouteService: cota excedida (429). Tente mais tarde.");
+      if (res.status === 410)
+        throw new ErroProvedor(
+          "OpenRouteService: endereço desativado (410). Ajuste ORS_URL_BASE no .env.",
+        );
       if (res.status === 401 || res.status === 403)
         throw new ErroProvedor("OpenRouteService: chave inválida ou sem permissão (ORS_API_KEY).");
       if (!res.ok)

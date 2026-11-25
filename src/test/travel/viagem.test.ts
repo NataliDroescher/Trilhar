@@ -275,7 +275,7 @@ describe("provedores remotos (fetch falso)", () => {
     const r = await provedorOrs({ apiKey: "chave", fetch }).calcular(o, d);
     expect(r).toEqual({ km: [[1.2, 2.5]], min: [[2, 5]] });
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://api.openrouteservice.org/v2/matrix/driving-car");
+    expect(url).toBe("https://api.heigit.org/openrouteservice/v2/matrix/driving-car");
     expect((init.headers as Record<string, string>)["Authorization"]).toBe("chave");
     expect(JSON.parse(init.body as string)).toMatchObject({
       locations: [

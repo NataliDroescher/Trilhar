@@ -55,7 +55,10 @@ export async function salvarChaveOrs(chave: string): Promise<{ ok: true; minutos
     throw new Error(
       "A chave parece incompleta. Copie a chave inteira do painel do OpenRouteService.",
     );
-  const r = await provedorOrs({ apiKey: c }).calcular([pontosTeste[0]!], [pontosTeste[1]!]);
+  const r = await provedorOrs({
+    apiKey: c,
+    urlBase: process.env["ORS_URL_BASE"]?.trim() || undefined,
+  }).calcular([pontosTeste[0]!], [pontosTeste[1]!]);
   const minutos = r.min[0]?.[0];
   if (minutos == null)
     throw new Error("A chave funcionou, mas o ORS não devolveu tempo para o teste.");
