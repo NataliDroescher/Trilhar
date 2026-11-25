@@ -16,6 +16,7 @@ import type { LatLng } from "@/lib/domain/types";
 import { osrmResponde } from "./osrmSetup";
 import { LimitadorCota, type EstadoCota } from "@/lib/travel/limitador";
 import { calcularMatriz, type CachePares } from "@/lib/travel/matriz";
+import { chaveTracado, tracarRota } from "@/lib/travel/tracado";
 import { ErroCota, provedorOrs, provedorOsrm } from "@/lib/travel/provedores";
 import {
   NOMES_PROVEDOR,
@@ -231,4 +232,70 @@ export async function matrizServidor(
     await salvar();
     await salvarCota();
   }
+}
+
+// --- traçado das rotas (desenho pelas ruas no mapa) ---
+const tracados = new Map<string, Record<string, string>>();
+let limitadorRotasOrs: LimitadorCota | null = null;
+
+async function cacheTracados(id: string) {
+  let c = tracados.get(id);
+  if (!c) {
+    try {
+      c = JSON.parse(
+        await readFile(path.join(pastaCache(), `tracados-${id}.json`), "utf8"),
+      ) as Record<string, string>;
+    } catch {
+      c = {};
+    }
+    tracados.set(id, c);
+  }
+  return c;
+}
+
+async function obterLimitadorRotasOrs(): Promise<LimitadorCota> {
+  if (!limitadorRotasOrs) {
+    let estado: EstadoCota = { dia: "", usadas: 0 };
+    try {
+      estado = JSON.parse(await readFile(path.join(pastaCache(), "cota-ors-rotas.json"), "utf8"));
+    } catch {
+      /* primeiro uso */
+    }
+    limitadorRotasOrs = new LimitadorCota(
+      num("ORS_ROTA_POR_MINUTO", 40),
+      num("ORS_ROTA_POR_DIA", 2000),
+      estado,
+    );
+  }
+  return limitadorRotasOrs;
+}
+
+const codificar = (pts: LatLng[]) =>
+  pts.map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join(";");
+const decodificar = (s: string): LatLng[] =>
+  s.split(";").map((x) => {
+    const [lat, lng] = x.split(",").map(Number);
+    return { lat: lat!, lng: lng! };
+  });
+
+/** Traçado pelas ruas de uma sequência de pontos (com cache em disco por sequência). */
+export async function tracadoServidor(id: ProvedorViagemId, pontos: LatLng[]): Promise<LatLng[]> {
+  const provedor = provedorRemoto(id);
+  if (!provedor?.tracado)
+    throw new Error(`Provedor ${NOMES_PROVEDOR[id] ?? id} não está configurado no servidor`);
+  const cache = await cacheTracados(id);
+  const chave = chaveTracado(id, pontos);
+  const salvo = cache[chave];
+  if (salvo) return decodificar(salvo);
+  const limitador = id === "ors" ? await obterLimitadorRotasOrs() : undefined;
+  const g = await tracarRota(provedor, pontos, limitador ? () => limitador.consumir() : undefined);
+  cache[chave] = codificar(g);
+  await mkdir(pastaCache(), { recursive: true });
+  await writeFile(path.join(pastaCache(), `tracados-${id}.json`), JSON.stringify(cache));
+  if (limitador)
+    await writeFile(
+      path.join(pastaCache(), "cota-ors-rotas.json"),
+      JSON.stringify(limitador.estado),
+    );
+  return g;
 }

@@ -59,6 +59,8 @@ export function PainelRoteiros() {
   const opcaoAlternativa = useAppStore((s) => s.opcaoAlternativa);
   const alternarComparacao = useAppStore((s) => s.alternarComparacao);
   const porId = useParadasPorId();
+  const matrizViagem = useAppStore((s) => s.matrizViagem);
+  const provedor = useAppStore((s) => s.cfg.provedorViagem) ?? "linha_reta";
   const visiveis = roteiros.filter((r) => r.paradas.length || r.equipe.ativa);
   const totais = useMemo(
     () =>
@@ -67,8 +69,10 @@ export function PainelRoteiros() {
           s: t.s + r.metricas.servicos,
           km: t.km + r.metricas.kmTotal,
           p: t.p + r.paradas.length,
+          servico: t.servico + r.metricas.servicoMin,
+          trajeto: t.trajeto + r.metricas.deslocamentoMin,
         }),
-        { s: 0, km: 0, p: 0 },
+        { s: 0, km: 0, p: 0, servico: 0, trajeto: 0 },
       ),
     [visiveis],
   );
@@ -94,6 +98,14 @@ export function PainelRoteiros() {
           <b className="tabular text-foreground">{totais.p}</b> paradas ·{" "}
           <b className="tabular text-foreground">{totais.s}</b> serviços ·{" "}
           <b className="tabular text-foreground">{fmtKm(totais.km)}</b>
+          <br />
+          Serviço <b className="tabular text-foreground">{fmtDuracao(totais.servico)}</b> · trajeto{" "}
+          <b className="tabular text-foreground">{fmtDuracao(totais.trajeto)}</b>
+          <FonteDistancias
+            provedor={provedor}
+            carregada={matrizViagem?.provedor ?? null}
+            aviso={matrizViagem?.aviso}
+          />
         </div>
         <div className="flex items-center gap-1">
           {opcaoAlternativa && (
@@ -472,5 +484,44 @@ function LinhaParada({
         </Button>
       </div>
     </li>
+  );
+}
+
+/** Mostra de onde vêm as distâncias e tempos exibidos (ruas reais ou estimativa em linha reta). */
+function FonteDistancias({
+  provedor,
+  carregada,
+  aviso,
+}: {
+  provedor: string;
+  carregada: string | null;
+  aviso?: string | undefined;
+}) {
+  const nomes: Record<string, string> = {
+    ors: "OpenRouteService",
+    osrm: "OSRM",
+    linha_reta: "linha reta",
+  };
+  const reais = provedor !== "linha_reta" && carregada === provedor && !aviso;
+  const texto =
+    provedor === "linha_reta"
+      ? "Distâncias: estimativa em linha reta × fator"
+      : carregada !== provedor
+        ? `Distâncias: carregando ${nomes[provedor] ?? provedor}…`
+        : aviso
+          ? `Distâncias: ${nomes[provedor] ?? provedor} parcial (parte em linha reta)`
+          : `Distâncias: ${nomes[provedor] ?? provedor} · ruas reais`;
+  return (
+    <span
+      title={aviso}
+      className={cn(
+        "mt-1 block w-fit rounded-full px-2 py-0.5 text-[10.5px] font-semibold",
+        reais
+          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+          : "bg-warning/15 text-warning",
+      )}
+    >
+      {texto}
+    </span>
   );
 }

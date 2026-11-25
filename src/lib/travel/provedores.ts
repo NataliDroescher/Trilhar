@@ -54,6 +54,7 @@ export function provedorOrs(opts: {
   apiKey: string;
   fetch?: Fetch;
   maxElementos?: number;
+  maxPontosRota?: number;
   perfil?: string;
   /** Base da API. api.openrouteservice.org foi desligado em 28/09/2026; o atual é api.heigit.org. */
   urlBase?: string | undefined;
@@ -65,6 +66,33 @@ export function provedorOrs(opts: {
     id: "ors",
     nome: "OpenRouteService",
     blocoMaximo: Math.floor(Math.sqrt(opts.maxElementos ?? 3500)),
+    // Directions do plano gratuito: até 50 pontos por requisição.
+    maxPontosRota: opts.maxPontosRota ?? 50,
+    async tracado(pontos) {
+      const res = await f(`${base}/v2/directions/${perfil}/geojson`, {
+        method: "POST",
+        headers: {
+          Authorization: opts.apiKey,
+          "Content-Type": "application/json",
+          Accept: "application/geo+json",
+        },
+        body: JSON.stringify({
+          coordinates: pontos.map((p) => [p.lng, p.lat]),
+          instructions: false,
+        }),
+      });
+      if (res.status === 429) throw new ErroCota("OpenRouteService: cota de rotas excedida (429).");
+      if (!res.ok)
+        throw new ErroProvedor(
+          `OpenRouteService (rota) respondeu ${res.status}: ${(await res.text()).slice(0, 200)}`,
+        );
+      const json = (await res.json()) as {
+        features?: { geometry?: { coordinates?: [number, number][] } }[];
+      };
+      const coords = json.features?.[0]?.geometry?.coordinates;
+      if (!coords?.length) throw new ErroProvedor("OpenRouteService: rota sem geometria");
+      return coords.map(([lng, lat]) => ({ lat, lng }));
+    },
     async calcular(origens, destinos) {
       const locations = [...origens, ...destinos].map((p) => [p.lng, p.lat]);
       const res = await f(`${base}/v2/matrix/${perfil}`, {
@@ -121,6 +149,23 @@ export function provedorOsrm(opts: {
     id: "osrm",
     nome: "OSRM",
     blocoMaximo: Math.floor((opts.maxTabela ?? 100) / 2),
+    maxPontosRota: 100,
+    async tracado(pontos) {
+      const coords = pontos.map((p) => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(";");
+      const res = await f(`${base}/route/v1/${perfil}/${coords}?overview=full&geometries=geojson`);
+      if (!res.ok)
+        throw new ErroProvedor(
+          `OSRM (rota) respondeu ${res.status}: ${(await res.text()).slice(0, 200)}`,
+        );
+      const json = (await res.json()) as {
+        code: string;
+        routes?: { geometry?: { coordinates?: [number, number][] } }[];
+      };
+      const c = json.routes?.[0]?.geometry?.coordinates;
+      if (json.code !== "Ok" || !c?.length)
+        throw new ErroProvedor(`OSRM: rota sem geometria (${json.code})`);
+      return c.map(([lng, lat]) => ({ lat, lng }));
+    },
     async calcular(origens, destinos) {
       const coords = [...origens, ...destinos]
         .map((p: LatLng) => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`)

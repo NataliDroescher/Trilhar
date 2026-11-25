@@ -5,7 +5,9 @@ const CHAVE = "roteirizador-notas:tema";
 export function aplicarTemaSalvo() {
   if (typeof window === "undefined") return;
   const salvo = localStorage.getItem(CHAVE);
-  const escuro = salvo ? salvo === "escuro" : window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+  const escuro = salvo
+    ? salvo === "escuro"
+    : window.matchMedia?.("(prefers-color-scheme: dark)").matches;
   document.documentElement.classList.toggle("dark", !!escuro);
 }
 

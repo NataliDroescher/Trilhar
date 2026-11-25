@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ARQUIVOS_ESPERADOS } from "@/lib/excel/normalize";
 import { useFonteDados } from "@/hooks/useFonteDados";
+import { useMatrizAutomatica } from "@/hooks/useMatrizAutomatica";
 import { useAppStore } from "@/store/useAppStore";
 import { Cabecalho } from "./Cabecalho";
 import { PainelNotas } from "./PainelNotas";
@@ -27,6 +28,7 @@ export function Workspace() {
   useEffect(() => {
     void useAppStore.persist.rehydrate();
   }, []);
+  useMatrizAutomatica();
 
   return (
     <TooltipProvider delayDuration={250}>

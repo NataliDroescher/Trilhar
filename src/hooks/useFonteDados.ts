@@ -1,7 +1,12 @@
 import { useCallback } from "react";
 import { toast } from "sonner";
 import { construirDataset } from "@/lib/excel/buildDataset";
-import { arquivosDaPasta, baixarExemplo, lerArquivos, suportaSeletorPasta } from "@/lib/excel/readFiles";
+import {
+  arquivosDaPasta,
+  baixarExemplo,
+  lerArquivos,
+  suportaSeletorPasta,
+} from "@/lib/excel/readFiles";
 import { useAppStore, type FonteDados } from "@/store/useAppStore";
 
 async function processar(files: File[], fonte: FonteDados, silencioso = false) {
@@ -22,10 +27,14 @@ async function processar(files: File[], fonte: FonteDados, silencioso = false) {
     const problemas = diagnostico.itens.filter((i) => i.severidade !== "info").length;
     if (!diagnostico.podeSeguir || (!silencioso && problemas)) st.setDiagnosticoAberto(true);
     if (diagnostico.podeSeguir)
-      toast.success(`${diagnostico.resumo.notasValidas} notas em ${dataset.paradas.length} equipamentos carregadas`);
+      toast.success(
+        `${diagnostico.resumo.notasValidas} notas em ${dataset.paradas.length} equipamentos carregadas`,
+      );
   } catch (e) {
     console.error(e);
-    toast.error("Não foi possível ler as planilhas", { description: e instanceof Error ? e.message : String(e) });
+    toast.error("Não foi possível ler as planilhas", {
+      description: e instanceof Error ? e.message : String(e),
+    });
   } finally {
     st.setCarregando(null);
   }
@@ -40,8 +49,9 @@ export function useFonteDados() {
       return;
     }
     try {
-      const handle = await (window as unknown as { showDirectoryPicker: (o?: unknown) => Promise<{ name: string }> })
-        .showDirectoryPicker({ mode: "read" });
+      const handle = await (
+        window as unknown as { showDirectoryPicker: (o?: unknown) => Promise<{ name: string }> }
+      ).showDirectoryPicker({ mode: "read" });
       const files = await arquivosDaPasta(handle);
       await processar(files, { tipo: "pasta", nome: handle.name, handle });
     } catch (e) {
@@ -53,8 +63,14 @@ export function useFonteDados() {
   const usarArquivos = useCallback(async (lista: FileList | File[]) => {
     const files = Array.from(lista);
     if (!files.length) return;
-    const pasta = (files[0] as File & { webkitRelativePath?: string }).webkitRelativePath?.split("/")[0];
-    await processar(files, { tipo: "arquivos", nome: pasta || `${files.length} arquivo(s)`, files });
+    const pasta = (files[0] as File & { webkitRelativePath?: string }).webkitRelativePath?.split(
+      "/",
+    )[0];
+    await processar(files, {
+      tipo: "arquivos",
+      nome: pasta || `${files.length} arquivo(s)`,
+      files,
+    });
   }, []);
 
   const usarExemplo = useCallback(async () => {
@@ -64,7 +80,9 @@ export function useFonteDados() {
       await processar(files, { tipo: "exemplo", nome: "Exemplo · Porto Alegre-RS" });
     } catch (e) {
       useAppStore.getState().setCarregando(null);
-      toast.error("Falha ao carregar o exemplo", { description: e instanceof Error ? e.message : String(e) });
+      toast.error("Falha ao carregar o exemplo", {
+        description: e instanceof Error ? e.message : String(e),
+      });
     }
   }, []);
 

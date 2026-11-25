@@ -25,3 +25,18 @@ export const matrizViagemFn = createServerFn({ method: "POST" })
     const { matrizServidor } = await import("@/server/viagem");
     return matrizServidor(data.provedor, data.pontos);
   });
+
+export const tracadoRotaFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      provedor: z.enum(["ors", "osrm"]),
+      pontos: z
+        .array(z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }))
+        .min(2)
+        .max(300),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { tracadoServidor } = await import("@/server/viagem");
+    return tracadoServidor(data.provedor, data.pontos);
+  });

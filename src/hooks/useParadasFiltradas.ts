@@ -10,12 +10,15 @@ export function useParadasFiltradas() {
   return useMemo(() => {
     const busca = normalizeKey(filtros.busca);
     return (dataset?.paradas ?? []).filter((p) => {
-      if (filtros.prioridades.length && !filtros.prioridades.includes(Math.min(4, p.prioridade))) return false;
+      if (filtros.prioridades.length && !filtros.prioridades.includes(Math.min(4, p.prioridade)))
+        return false;
       if (filtros.tipo && !p.notas.some((n) => n.tipoServico === filtros.tipo)) return false;
       if (filtros.status === "nao" && atrib.has(p.id)) return false;
       if (filtros.status === "sim" && !atrib.has(p.id)) return false;
       if (busca) {
-        const alvo = normalizeKey(`${p.id} ${p.descricao} ${p.endereco} ${p.notas.map((n) => `${n.id} ${n.tipoServico}`).join(" ")}`);
+        const alvo = normalizeKey(
+          `${p.id} ${p.descricao} ${p.endereco} ${p.notas.map((n) => `${n.id} ${n.tipoServico}`).join(" ")}`,
+        );
         if (!alvo.includes(busca)) return false;
       }
       return true;

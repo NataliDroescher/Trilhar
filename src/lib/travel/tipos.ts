@@ -38,6 +38,10 @@ export interface TravelTimeProvider {
     origens: LatLng[],
     destinos: LatLng[],
   ): Promise<{ km: (number | null)[][]; min: (number | null)[][] }>;
+  /** Máximo de pontos por requisição de traçado (rota). */
+  maxPontosRota?: number;
+  /** Traçado pelas ruas passando pelos pontos, na ordem (sequência de coordenadas). */
+  tracado?(pontos: LatLng[]): Promise<LatLng[]>;
 }
 
 /** Chave estável de um ponto (5 casas ≈ 1 m). */

@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Equipe, Parada } from "@/lib/domain/types";
 import { classePrioridade, corEquipe, fmtData, fmtDuracao, resolverCor } from "@/lib/domain/format";
-import { useAtribuicoes } from "@/hooks/useRoteiro";
+import { useAtribuicoes, useParadasPorId } from "@/hooks/useRoteiro";
+import { useTracados } from "@/hooks/useTracados";
 import { useAppStore } from "@/store/useAppStore";
 import { useParadasFiltradas } from "@/hooks/useParadasFiltradas";
 import { haversineKm } from "@/lib/routing/distance";
@@ -72,6 +73,8 @@ export default function MapaNotas() {
 
   const paradas = useParadasFiltradas();
   const atrib = useAtribuicoes();
+  const paradasPorId = useParadasPorId();
+  const { tracados, status: statusTracado, erro: erroTracado } = useTracados(paradasPorId);
   const selecao = useAppStore((s) => s.selecao);
   const equipes = useAppStore((s) => s.equipes);
   const rotas = useAppStore((s) => s.rotas);
@@ -223,56 +226,66 @@ export default function MapaNotas() {
     const camada = rotasRef.current;
     if (!pronto || !L || !camada) return;
     camada.clearLayers();
-    const porId = new Map((dataset?.paradas ?? []).map((p) => [p.id, p]));
+    const porId = paradasPorId;
     for (const e of equipes) {
       const cor = resolverCor(corEquipe(e.cor));
       const ids = rotas[e.id] ?? [];
       if (!e.ativa && !ids.length) continue;
       const pts = ids.map((id) => porId.get(id)).filter((p): p is Parada => !!p);
-      if (pts.length) {
+      const seta = (a: [number, number], b: [number, number]) => {
+        const angulo = (Math.atan2(a[0] - b[0], b[1] - a[1]) * 180) / Math.PI;
+        L.marker([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], {
+          interactive: false,
+          icon: L.divIcon({
+            html: `<span class="rota-seta" style="--arrow-color:${cor};transform:rotate(${angulo}deg)">➤</span>`,
+            className: "",
+            iconSize: [20, 20],
+            iconAnchor: [10, 10],
+          }),
+        }).addTo(camada);
+      };
+      const solida = {
+        color: cor,
+        weight: 4,
+        opacity: 1,
+        lineJoin: "round" as const,
+        className: "rota-equipe",
+      };
+      const tracejada = {
+        color: cor,
+        weight: 3,
+        opacity: 0.9,
+        dashArray: "6 8",
+        className: "rota-equipe",
+      };
+      const tr = tracados.get(e.id);
+      if (pts.length && tr && tr.trechos.length) {
+        // Traçado pelas ruas (ORS/OSRM): um trecho por perna; seta no meio de cada trecho.
+        tr.trechos.forEach((trecho, k) => {
+          const linha = trecho.map((x) => [x.lat, x.lng] as [number, number]);
+          const retorno = tr.comRetorno && k === tr.trechos.length - 1;
+          L.polyline(linha, retorno ? tracejada : solida).addTo(camada);
+          const m = Math.floor(linha.length / 2);
+          if (linha.length >= 2)
+            seta(linha[Math.max(0, m - 1)]!, linha[Math.min(linha.length - 1, m)]!);
+        });
+      } else if (pts.length) {
+        // Linha reta entre as paradas (provedor "linha reta" ou traçado ainda não disponível).
         const linha: [number, number][] = [
           [e.base.lat, e.base.lng],
           ...pts.map((p) => [p.lat, p.lng] as [number, number]),
         ];
-        L.polyline(linha, {
-          color: cor,
-          weight: 4,
-          opacity: 1,
-          lineJoin: "round",
-          className: "rota-equipe",
-        }).addTo(camada);
-        for (let i = 0; i < linha.length - 1; i++) {
-          const a = linha[i]!,
-            b = linha[i + 1]!;
-          const angulo = (Math.atan2(a[0] - b[0], b[1] - a[1]) * 180) / Math.PI;
-          L.marker([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], {
-            interactive: false,
-            icon: L.divIcon({
-              html: `<span class="rota-seta" style="--arrow-color:${cor};transform:rotate(${angulo}deg)">➤</span>`,
-              className: "",
-              iconSize: [20, 20],
-              iconAnchor: [10, 10],
-            }),
-          }).addTo(camada);
-        }
+        L.polyline(linha, solida).addTo(camada);
+        for (let i = 0; i < linha.length - 1; i++) seta(linha[i]!, linha[i + 1]!);
         if (cfg.retornarBase) {
           const u = pts[pts.length - 1]!;
-          const angulo = (Math.atan2(u.lat - e.base.lat, e.base.lng - u.lng) * 180) / Math.PI;
-          L.marker([(u.lat + e.base.lat) / 2, (u.lng + e.base.lng) / 2], {
-            interactive: false,
-            icon: L.divIcon({
-              html: `<span class="rota-seta" style="--arrow-color:${cor};transform:rotate(${angulo}deg)">➤</span>`,
-              className: "",
-              iconSize: [20, 20],
-              iconAnchor: [10, 10],
-            }),
-          }).addTo(camada);
+          seta([u.lat, u.lng], [e.base.lat, e.base.lng]);
           L.polyline(
             [
               [u.lat, u.lng],
               [e.base.lat, e.base.lng],
             ],
-            { color: cor, weight: 3, opacity: 0.9, dashArray: "6 8", className: "rota-equipe" },
+            tracejada,
           ).addTo(camada);
         }
       }
@@ -288,7 +301,7 @@ export default function MapaNotas() {
         .bindTooltip(`Base · ${e.nome}`, { direction: "top", offset: [0, -14] })
         .addTo(camada);
     }
-  }, [pronto, equipes, rotas, dataset, cfg.retornarBase, tema]);
+  }, [pronto, equipes, rotas, paradasPorId, tracados, cfg.retornarBase, tema]);
 
   // Áreas cadastradas (bloqueios, lentidões, zonas de risco, multiplicadores regionais)
   useEffect(() => {
@@ -606,6 +619,19 @@ export default function MapaNotas() {
           {modo === "retangulo"
             ? "Arraste para desenhar o retângulo · Esc cancela"
             : "Clique para marcar os vértices · duplo clique fecha · Esc cancela"}
+        </div>
+      )}
+
+      {statusTracado !== "linha_reta" && Object.values(rotas).some((r) => r.length) && (
+        <div
+          className="mapa-controle-escuro absolute bottom-3 right-14 z-[500] rounded-lg border px-2.5 py-1.5 text-[11px] shadow-panel"
+          title={erroTracado ?? undefined}
+        >
+          {statusTracado === "carregando"
+            ? "Traçando rotas pelas ruas…"
+            : statusTracado === "ruas"
+              ? "Rotas pelas ruas · © OpenStreetMap contributors"
+              : "Traçado pelas ruas indisponível (linha reta)"}
         </div>
       )}
 

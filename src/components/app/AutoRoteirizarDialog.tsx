@@ -21,7 +21,7 @@ import { metricasDaRota } from "@/lib/scheduling/metricas";
 import { folgaPorSla } from "@/lib/travel/ajustes";
 import { dataLocal, montarViagem, obterMatriz } from "@/lib/travel/cliente";
 import { NOMES_PROVEDOR } from "@/lib/travel/tipos";
-import { matrizViagemFn } from "@/lib/travel/viagem.functions";
+import { infoViagemFn, matrizViagemFn } from "@/lib/travel/viagem.functions";
 import { useContextoMotor, useParadas } from "@/hooks/useRoteiro";
 import { useAppStore, type OpcaoRoteirizacao } from "@/store/useAppStore";
 import { EquipesEditor } from "./EquipesEditor";
@@ -83,7 +83,10 @@ export function AutoRoteirizarDialog({
       const { fixas, candidatas } = construirEntrada();
       // Tempo de viagem do dia: linha reta, ou matriz do provedor (cache do navegador → servidor).
       const s = useAppStore.getState();
-      const provedor = cfg.provedorViagem ?? "linha_reta";
+      // Sem escolha na tela, segue o padrão do servidor (TRAVEL_PROVIDER no .env).
+      const provedor =
+        cfg.provedorViagem ??
+        (await infoViagemFn().catch(() => ({ padrao: "linha_reta" as const }))).padrao;
       let matriz = null;
       if (provedor !== "linha_reta") {
         setCarregando(`Calculando distâncias reais · ${NOMES_PROVEDOR[provedor]}…`);
