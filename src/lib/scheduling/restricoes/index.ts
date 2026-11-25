@@ -2,6 +2,7 @@ import type { MotivoNaoAtendida, Parada } from "@/lib/domain/types";
 import type { Contexto, Recurso } from "../contexto";
 import type { CodigoRestricao, Violacao } from "../modelo";
 import type { RotaSimulada } from "../simulacao";
+import { restricaoAcesso } from "./acesso";
 import { restricaoClima } from "./clima";
 import { restricaoHabilidade } from "./habilidade";
 import { restricaoIntervalo } from "./intervalo";
@@ -29,6 +30,7 @@ export const RESTRICOES: RestricaoDura[] = [
   restricaoJornada,
   restricaoIntervalo,
   restricaoJanela,
+  restricaoAcesso,
   restricaoClima,
 ];
 
@@ -44,6 +46,7 @@ export const MOTIVO_POR_CODIGO: Record<CodigoRestricao, MotivoNaoAtendida> = {
   KM: "Limite de KM",
   SERVICOS: "Limite de serviços",
   SINCRONISMO: "Exige mais de uma equipe",
+  ACESSO: "Acesso bloqueado",
   SEM_EQUIPE: "Sem equipe disponível",
 };
 

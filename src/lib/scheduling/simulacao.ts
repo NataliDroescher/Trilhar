@@ -77,7 +77,9 @@ export function simularRota(
         fazerAlmoco();
     }
     const partida = relogio;
-    const viagem = ctx.viagem(atual, v, partida);
+    const base = ctx.viagem(atual, v, partida);
+    const folga = ctx.folgaViagem?.(v) ?? 0;
+    const viagem = folga ? { ...base, min: base.min + folga, ajustes: [...(base.ajustes ?? []), `Folga de SLA (+${folga} min)`] } : base;
     km += viagem.km;
     deslocamento += viagem.min;
     relogio += viagem.min;

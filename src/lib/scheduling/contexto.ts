@@ -30,6 +30,8 @@ export interface Contexto {
   dist: DistanciaFn;
   viagem: ViagemFn;
   clima?: ClimaFn | undefined;
+  /** Minutos extras de deslocamento até a visita (folga para SLA apertado). */
+  folgaViagem?: ((v: Parada) => number) | undefined;
   /** Instante "agora" (para SLA). */
   agora: Date;
 }
@@ -49,6 +51,7 @@ export function criarContexto(
   extra: {
     viagem?: ViagemFn | undefined;
     clima?: ClimaFn | undefined;
+    folgaViagem?: ((v: Parada) => number) | undefined;
     agora?: Date | undefined;
   } = {},
 ): Contexto {
@@ -57,6 +60,7 @@ export function criarContexto(
     dist,
     viagem: extra.viagem ?? viagemPorVelocidade(dist, cfg.velocidadeKmh),
     clima: extra.clima,
+    folgaViagem: extra.folgaViagem,
     agora: extra.agora ?? new Date(),
   };
 }

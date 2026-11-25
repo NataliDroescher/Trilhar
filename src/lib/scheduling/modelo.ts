@@ -77,6 +77,10 @@ export interface CondicaoClimatica {
 export interface Viagem {
   km: number;
   min: number;
+  /** Destino inacessível no horário (bloqueio cadastrado pelo planejador). */
+  bloqueio?: string | undefined;
+  /** Explicação dos ajustes aplicados (pico, lentidão, desvio, zona de risco). */
+  ajustes?: string[] | undefined;
 }
 
 /**
@@ -98,6 +102,7 @@ export type CodigoRestricao =
   | "KM"
   | "SERVICOS"
   | "SINCRONISMO"
+  | "ACESSO"
   | "SEM_EQUIPE";
 
 export interface Violacao {

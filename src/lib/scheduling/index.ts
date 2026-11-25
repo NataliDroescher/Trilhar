@@ -24,6 +24,7 @@ export interface EntradaProgramacao {
   dist: DistanciaFn;
   viagem?: ViagemFn | undefined;
   clima?: ClimaFn | undefined;
+  folgaViagem?: ((v: Parada) => number) | undefined;
   agora?: Date | undefined;
 }
 
@@ -46,6 +47,7 @@ export function programar(
   const ctx = criarContexto(entrada.cfg, entrada.dist, {
     viagem: entrada.viagem,
     clima: entrada.clima,
+    folgaViagem: entrada.folgaViagem,
     agora: entrada.agora,
   });
   const r = SOLVERS[perfil.estrategia].resolver(

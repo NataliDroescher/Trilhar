@@ -1,0 +1,150 @@
+/**
+ * Serviço de matrizes de viagem (somente servidor: lê chaves de API e grava cache em disco).
+ *
+ * Variáveis de ambiente (veja .env.example):
+ *   TRAVEL_PROVIDER, ORS_API_KEY, ORS_MATRIZ_POR_DIA, ORS_MATRIZ_POR_MINUTO,
+ *   ORS_MATRIZ_MAX_ELEMENTOS, OSRM_URL, OSRM_MAX_TABELA, TRAVEL_CACHE_DIR.
+ *
+ * Cache agressivo: cada par consultado é guardado em <TRAVEL_CACHE_DIR>/pares-<provedor>.json
+ * e reaproveitado em todas as roteirizações seguintes (os provedores gratuitos não têm
+ * trânsito, então o par não expira por horário). O consumo diário da cota do ORS fica em
+ * cota-ors.json para sobreviver a reinícios.
+ */
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import type { LatLng } from "@/lib/domain/types";
+import { LimitadorCota, type EstadoCota } from "@/lib/travel/limitador";
+import { calcularMatriz, type CachePares } from "@/lib/travel/matriz";
+import { ErroCota, provedorOrs, provedorOsrm } from "@/lib/travel/provedores";
+import { NOMES_PROVEDOR, type MatrizViagem, type ProvedorViagemId, type TravelTimeProvider } from "@/lib/travel/tipos";
+
+const env = (k: string) => process.env[k]?.trim() || undefined;
+const num = (k: string, padrao: number) => {
+  const n = Number(env(k));
+  return Number.isFinite(n) && n > 0 ? n : padrao;
+};
+
+const pastaCache = () => path.resolve(process.cwd(), env("TRAVEL_CACHE_DIR") ?? ".cache/viagem");
+
+export interface InfoProvedor {
+  id: ProvedorViagemId;
+  nome: string;
+  configurado: boolean;
+  detalhe: string;
+}
+
+export interface InfoViagem {
+  padrao: ProvedorViagemId;
+  provedores: InfoProvedor[];
+  cotaOrsRestante: number | null;
+}
+
+function provedorRemoto(id: ProvedorViagemId): TravelTimeProvider | null {
+  if (id === "ors") {
+    const apiKey = env("ORS_API_KEY");
+    return apiKey ? provedorOrs({ apiKey, maxElementos: num("ORS_MATRIZ_MAX_ELEMENTOS", 3500) }) : null;
+  }
+  if (id === "osrm") {
+    const url = env("OSRM_URL");
+    return url ? provedorOsrm({ url, maxTabela: num("OSRM_MAX_TABELA", 100) }) : null;
+  }
+  return null;
+}
+
+// --- cache em disco (um arquivo por provedor, carregado sob demanda) ---
+const caches = new Map<string, { dados: Record<string, [number | null, number | null]>; sujo: boolean }>();
+
+async function abrirCache(id: string) {
+  let c = caches.get(id);
+  if (!c) {
+    let dados: Record<string, [number | null, number | null]> = {};
+    try {
+      dados = JSON.parse(await readFile(path.join(pastaCache(), `pares-${id}.json`), "utf8"));
+    } catch {
+      /* primeiro uso */
+    }
+    c = { dados, sujo: false };
+    caches.set(id, c);
+  }
+  const ref = c;
+  const cache: CachePares = {
+    get: (k) => ref.dados[k],
+    set: (k, v) => {
+      ref.dados[k] = v;
+      ref.sujo = true;
+    },
+  };
+  return { cache, salvar: async () => {
+    if (!ref.sujo) return;
+    await mkdir(pastaCache(), { recursive: true });
+    await writeFile(path.join(pastaCache(), `pares-${id}.json`), JSON.stringify(ref.dados));
+    ref.sujo = false;
+  } };
+}
+
+// --- cota do ORS ---
+let limitadorOrs: LimitadorCota | null = null;
+
+async function obterLimitadorOrs(): Promise<LimitadorCota> {
+  if (!limitadorOrs) {
+    let estado: EstadoCota = { dia: "", usadas: 0 };
+    try {
+      estado = JSON.parse(await readFile(path.join(pastaCache(), "cota-ors.json"), "utf8"));
+    } catch {
+      /* primeiro uso */
+    }
+    limitadorOrs = new LimitadorCota(num("ORS_MATRIZ_POR_MINUTO", 40), num("ORS_MATRIZ_POR_DIA", 500), estado);
+  }
+  return limitadorOrs;
+}
+
+async function salvarCota() {
+  if (!limitadorOrs) return;
+  await mkdir(pastaCache(), { recursive: true });
+  await writeFile(path.join(pastaCache(), "cota-ors.json"), JSON.stringify(limitadorOrs.estado));
+}
+
+export async function infoViagem(): Promise<InfoViagem> {
+  const ors = !!env("ORS_API_KEY");
+  const osrm = !!env("OSRM_URL");
+  const pedido = (env("TRAVEL_PROVIDER") ?? "linha_reta") as ProvedorViagemId;
+  const padrao: ProvedorViagemId = (pedido === "ors" && ors) || (pedido === "osrm" && osrm) ? pedido : "linha_reta";
+  return {
+    padrao,
+    provedores: [
+      { id: "linha_reta", nome: NOMES_PROVEDOR.linha_reta, configurado: true, detalhe: "Haversine × fator, velocidade média constante" },
+      { id: "ors", nome: NOMES_PROVEDOR.ors, configurado: ors, detalhe: ors ? "Chave configurada" : "Defina ORS_API_KEY no .env" },
+      { id: "osrm", nome: NOMES_PROVEDOR.osrm, configurado: osrm, detalhe: osrm ? env("OSRM_URL")! : "Defina OSRM_URL no .env (docker/osrm)" },
+    ],
+    cotaOrsRestante: ors ? (await obterLimitadorOrs()).restantesHoje() : null,
+  };
+}
+
+export interface RespostaMatriz {
+  matriz: MatrizViagem;
+  provedor: ProvedorViagemId;
+  requisicoes: number;
+  paresDoCache: number;
+  aviso?: string;
+}
+
+export async function matrizServidor(id: ProvedorViagemId, pontos: LatLng[]): Promise<RespostaMatriz> {
+  const provedor = provedorRemoto(id);
+  if (!provedor) throw new Error(`Provedor ${NOMES_PROVEDOR[id] ?? id} não está configurado no servidor`);
+  const { cache, salvar } = await abrirCache(id);
+  const limitador = id === "ors" ? await obterLimitadorOrs() : undefined;
+  try {
+    const r = await calcularMatriz(pontos, provedor, cache, limitador);
+    return { matriz: r.matriz, provedor: id, requisicoes: r.requisicoes, paresDoCache: r.paresDoCache };
+  } catch (e) {
+    if (e instanceof ErroCota) {
+      // Devolve o que estiver no cache; o restante cai na linha reta no navegador.
+      const parcial = await calcularMatriz(pontos, { ...provedor, calcular: async (o, d) => ({ km: o.map(() => d.map(() => null)), min: o.map(() => d.map(() => null)) }) }, { get: cache.get, set: () => {} });
+      return { matriz: parcial.matriz, provedor: id, requisicoes: 0, paresDoCache: parcial.paresDoCache, aviso: e.message };
+    }
+    throw e;
+  } finally {
+    await salvar();
+    await salvarCota();
+  }
+}

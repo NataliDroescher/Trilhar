@@ -136,7 +136,8 @@ export type MotivoNaoAtendida =
   | "Restrição climática"
   | "Dependência pendente"
   | "Fora do raio da equipe"
-  | "Exige mais de uma equipe";
+  | "Exige mais de uma equipe"
+  | "Acesso bloqueado";
 
 export interface NaoAtendida {
   idEquipamento: string; // id da visita
