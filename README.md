@@ -109,6 +109,20 @@ dia. Provedores, escolhidos em **Cadastros → Deslocamento**:
 - **Não use servidores públicos de demonstração** (ex.: router.project-osrm.org) em produção.
 - Dados de mapa e rotas: **© OpenStreetMap contributors** (crédito exibido no mapa e nos cadastros).
 
+### Configuração pela tela (Cadastros → Deslocamento)
+
+- **OpenRouteService**: "Configurar OpenRouteService" → crie a chave gratuita em account.heigit.org
+  (único passo fora do app) → cole a chave → "Testar e salvar". O app faz uma consulta real,
+  grava `ORS_API_KEY` e `TRAVEL_PROVIDER=ors` no `.env` e já passa a usar o ORS, sem reiniciar.
+- **OSRM**: "Configurar OSRM" oferece (A) conectar a um OSRM existente pela URL, ou (B) o
+  assistente local, que verifica Docker, memória e disco e então baixa o mapa (Porto Alegre,
+  ~25 MB, ou Região Sul, ~430 MB), roda `osrm-extract/partition/customize`, sobe o container e
+  grava `OSRM_URL` no `.env`, mostrando o progresso. Requer Docker Desktop instalado e aberto
+  (instalação manual: precisa de administrador, WSL2 e reinício) e, de preferência, 8 GB de RAM.
+- Por segurança, gravar o `.env` e acionar o Docker pela tela só funciona acessando o app por
+  `localhost`. Em servidor, configure as variáveis de ambiente (ou `PERMITIR_CONFIG_REMOTA=true`,
+  não recomendado).
+
 ### OSRM local (opcional)
 
 ```powershell

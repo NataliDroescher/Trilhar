@@ -24,7 +24,9 @@ export function consultarMatriz(matriz: MatrizViagem, reserva: ViagemFn): Consul
     if (i === undefined || j === undefined) return null;
     const km = matriz.km[i]?.[j];
     const min = matriz.min[i]?.[j];
-    return km === null || km === undefined || min === null || min === undefined ? null : { km, min };
+    return km === null || km === undefined || min === null || min === undefined
+      ? null
+      : { km, min };
   };
   const viagem: ViagemFn = (a, b, partida) => {
     if (chavePonto(a) === chavePonto(b)) return { km: 0, min: 0 };

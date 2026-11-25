@@ -13,6 +13,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { LatLng } from "@/lib/domain/types";
+import { osrmResponde } from "./osrmSetup";
 import { LimitadorCota, type EstadoCota } from "@/lib/travel/limitador";
 import { calcularMatriz, type CachePares } from "@/lib/travel/matriz";
 import { ErroCota, provedorOrs, provedorOsrm } from "@/lib/travel/provedores";
@@ -139,7 +140,8 @@ async function salvarCota() {
 
 export async function infoViagem(): Promise<InfoViagem> {
   const ors = !!env("ORS_API_KEY");
-  const osrm = !!env("OSRM_URL");
+  const urlOsrm = env("OSRM_URL");
+  const osrm = !!urlOsrm && (await osrmResponde(urlOsrm));
   const pedido = (env("TRAVEL_PROVIDER") ?? "linha_reta") as ProvedorViagemId;
   const padrao: ProvedorViagemId =
     (pedido === "ors" && ors) || (pedido === "osrm" && osrm) ? pedido : "linha_reta";
@@ -162,7 +164,11 @@ export async function infoViagem(): Promise<InfoViagem> {
         id: "osrm",
         nome: NOMES_PROVEDOR.osrm,
         configurado: osrm,
-        detalhe: osrm ? env("OSRM_URL")! : "Defina OSRM_URL no .env (docker/osrm)",
+        detalhe: osrm
+          ? `Respondendo em ${urlOsrm}`
+          : urlOsrm
+            ? `Não responde em ${urlOsrm}. O container está rodando? (docker compose up -d)`
+            : "Não configurado: defina OSRM_URL no .env",
       },
     ],
     cotaOrsRestante: ors ? (await obterLimitadorOrs()).restantesHoje() : null,

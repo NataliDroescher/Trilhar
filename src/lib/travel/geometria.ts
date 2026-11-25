@@ -17,7 +17,11 @@ function dentroPoligono(p: LatLng, poligono: LatLng[]): boolean {
   for (let i = 0, j = poligono.length - 1; i < poligono.length; j = i++) {
     const a = poligono[i]!;
     const b = poligono[j]!;
-    if (a.lat > p.lat !== b.lat > p.lat && p.lng < ((b.lng - a.lng) * (p.lat - a.lat)) / (b.lat - a.lat) + a.lng) dentro = !dentro;
+    if (
+      a.lat > p.lat !== b.lat > p.lat &&
+      p.lng < ((b.lng - a.lng) * (p.lat - a.lat)) / (b.lat - a.lat) + a.lng
+    )
+      dentro = !dentro;
   }
   return dentro;
 }
@@ -61,7 +65,8 @@ export function trajetoCruzaArea(a: LatLng, b: LatLng, area: Area): boolean {
   const n = Math.min(60, Math.max(2, Math.ceil(km / 0.2)));
   for (let i = 0; i <= n; i++) {
     const t = i / n;
-    if (pontoNaArea({ lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t }, area)) return true;
+    if (pontoNaArea({ lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t }, area))
+      return true;
   }
   return false;
 }

@@ -18,7 +18,8 @@ export class LimitadorCota {
     readonly porDia: number,
     public estado: EstadoCota,
     private readonly agora: () => number = Date.now,
-    private readonly dormir: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+    private readonly dormir: (ms: number) => Promise<void> = (ms) =>
+      new Promise((r) => setTimeout(r, ms)),
   ) {}
 
   private hoje(): string {
@@ -35,7 +36,9 @@ export class LimitadorCota {
     const hoje = this.hoje();
     if (this.estado.dia !== hoje) this.estado = { dia: hoje, usadas: 0 };
     if (this.estado.usadas >= this.porDia)
-      throw new ErroCota(`Cota diária esgotada (${this.porDia} requisições). Usando a estimativa em linha reta até amanhã.`);
+      throw new ErroCota(
+        `Cota diária esgotada (${this.porDia} requisições). Usando a estimativa em linha reta até amanhã.`,
+      );
     for (;;) {
       const t = this.agora();
       this.janela = this.janela.filter((x) => t - x < 60_000);

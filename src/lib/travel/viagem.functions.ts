@@ -8,7 +8,10 @@ import { z } from "zod";
 
 const esquemaMatriz = z.object({
   provedor: z.enum(["ors", "osrm"]),
-  pontos: z.array(z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) })).min(1).max(1500),
+  pontos: z
+    .array(z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }))
+    .min(1)
+    .max(1500),
 });
 
 export const infoViagemFn = createServerFn({ method: "GET" }).handler(async () => {

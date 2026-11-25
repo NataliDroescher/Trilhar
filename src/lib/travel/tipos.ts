@@ -34,7 +34,10 @@ export interface TravelTimeProvider {
   /** Maior bloco quadrado (origens × destinos) por requisição. */
   blocoMaximo: number;
   /** Calcula a submatriz origens × destinos. */
-  calcular(origens: LatLng[], destinos: LatLng[]): Promise<{ km: (number | null)[][]; min: (number | null)[][] }>;
+  calcular(
+    origens: LatLng[],
+    destinos: LatLng[],
+  ): Promise<{ km: (number | null)[][]; min: (number | null)[][] }>;
 }
 
 /** Chave estável de um ponto (5 casas ≈ 1 m). */
@@ -50,6 +53,7 @@ export function chavePar(provedor: string, a: LatLng, b: LatLng): string {
 export function particionar(n: number, bloco: number): number[][] {
   const tamanho = Math.max(1, Math.floor(bloco));
   const blocos: number[][] = [];
-  for (let i = 0; i < n; i += tamanho) blocos.push(Array.from({ length: Math.min(tamanho, n - i) }, (_, k) => i + k));
+  for (let i = 0; i < n; i += tamanho)
+    blocos.push(Array.from({ length: Math.min(tamanho, n - i) }, (_, k) => i + k));
   return blocos;
 }

@@ -12,6 +12,7 @@ import { amanhaIso } from "@/lib/domain/format";
 import { useAppStore } from "@/store/useAppStore";
 import { cn } from "@/lib/utils";
 import { AreaCampo } from "./AreaCampo";
+import { ConfigurarProvedor } from "./ConfigProvedores";
 import { Campo, CampoHora, CampoNumero, CampoTexto, novoId } from "./campos";
 
 type Info = Awaited<ReturnType<typeof infoViagemFn>>;
@@ -64,11 +65,19 @@ function Provedor() {
   const setMatriz = useAppStore((s) => s.setMatrizViagem);
   const [info, setInfo] = useState<Info | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  useEffect(() => {
+  const [ajuda, setAjuda] = useState<ProvedorViagemId | null>(null);
+  const [verificando, setVerificando] = useState(false);
+  const verificar = () => {
+    setVerificando(true);
     infoViagemFn()
-      .then(setInfo)
-      .catch((e: unknown) => setErro(e instanceof Error ? e.message : String(e)));
-  }, []);
+      .then((i) => {
+        setInfo(i);
+        setErro(null);
+      })
+      .catch((e: unknown) => setErro(e instanceof Error ? e.message : String(e)))
+      .finally(() => setVerificando(false));
+  };
+  useEffect(verificar, []);
   const atual: ProvedorViagemId = cfg.provedorViagem ?? info?.padrao ?? "linha_reta";
   return (
     <Secao
@@ -92,15 +101,18 @@ function Provedor() {
           <button
             key={p.id}
             type="button"
-            disabled={!p.configurado}
             onClick={() => {
+              // Provedor não configurado: mostra como configurar em vez de selecionar.
+              if (!p.configurado) return setAjuda(p.id);
+              setAjuda(null);
               setCfg({ provedorViagem: p.id });
               setMatriz(null);
             }}
             aria-pressed={atual === p.id}
             className={cn(
-              "rounded-lg border p-2.5 text-left text-xs transition-colors disabled:opacity-50",
+              "rounded-lg border p-2.5 text-left text-xs transition-colors",
               atual === p.id ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted",
+              !p.configurado && "border-dashed opacity-70",
             )}
           >
             <span className="block text-sm font-semibold">{p.nome}</span>
@@ -111,6 +123,17 @@ function Provedor() {
           </button>
         ))}
       </div>
+      {ajuda && ajuda !== "linha_reta" && (
+        <ConfigurarProvedor
+          id={ajuda}
+          aoConcluir={(id) => {
+            setCfg({ provedorViagem: id });
+            setMatriz(null);
+            setAjuda(null);
+            verificar();
+          }}
+        />
+      )}
       <Button
         type="button"
         variant="ghost"

@@ -30,7 +30,10 @@ export class ErroProvedor extends Error {
   }
 }
 
-export function provedorLinhaRetaMatriz(fatorCorrecao: number, velocidadeKmh: number): TravelTimeProvider {
+export function provedorLinhaRetaMatriz(
+  fatorCorrecao: number,
+  velocidadeKmh: number,
+): TravelTimeProvider {
   const fator = fatorCorrecao > 0 ? fatorCorrecao : 1;
   const vel = velocidadeKmh > 0 ? velocidadeKmh : 30;
   return {
@@ -44,7 +47,12 @@ export function provedorLinhaRetaMatriz(fatorCorrecao: number, velocidadeKmh: nu
   };
 }
 
-export function provedorOrs(opts: { apiKey: string; fetch?: Fetch; maxElementos?: number; perfil?: string }): TravelTimeProvider {
+export function provedorOrs(opts: {
+  apiKey: string;
+  fetch?: Fetch;
+  maxElementos?: number;
+  perfil?: string;
+}): TravelTimeProvider {
   const f = opts.fetch ?? fetch;
   const perfil = opts.perfil ?? "driving-car";
   return {
@@ -55,7 +63,11 @@ export function provedorOrs(opts: { apiKey: string; fetch?: Fetch; maxElementos?
       const locations = [...origens, ...destinos].map((p) => [p.lng, p.lat]);
       const res = await f(`https://api.openrouteservice.org/v2/matrix/${perfil}`, {
         method: "POST",
-        headers: { Authorization: opts.apiKey, "Content-Type": "application/json", Accept: "application/json" },
+        headers: {
+          Authorization: opts.apiKey,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
         body: JSON.stringify({
           locations,
           sources: origens.map((_, i) => i),
@@ -64,17 +76,34 @@ export function provedorOrs(opts: { apiKey: string; fetch?: Fetch; maxElementos?
           units: "km",
         }),
       });
-      if (res.status === 429) throw new ErroCota("OpenRouteService: cota excedida (429). Tente mais tarde.");
-      if (res.status === 401 || res.status === 403) throw new ErroProvedor("OpenRouteService: chave inválida ou sem permissão (ORS_API_KEY).");
-      if (!res.ok) throw new ErroProvedor(`OpenRouteService respondeu ${res.status}: ${(await res.text()).slice(0, 200)}`);
-      const json = (await res.json()) as { distances?: (number | null)[][]; durations?: (number | null)[][] };
-      if (!json.distances || !json.durations) throw new ErroProvedor("OpenRouteService: resposta sem distances/durations");
-      return { km: json.distances, min: json.durations.map((l) => l.map((s) => (s === null ? null : s / 60))) };
+      if (res.status === 429)
+        throw new ErroCota("OpenRouteService: cota excedida (429). Tente mais tarde.");
+      if (res.status === 401 || res.status === 403)
+        throw new ErroProvedor("OpenRouteService: chave inválida ou sem permissão (ORS_API_KEY).");
+      if (!res.ok)
+        throw new ErroProvedor(
+          `OpenRouteService respondeu ${res.status}: ${(await res.text()).slice(0, 200)}`,
+        );
+      const json = (await res.json()) as {
+        distances?: (number | null)[][];
+        durations?: (number | null)[][];
+      };
+      if (!json.distances || !json.durations)
+        throw new ErroProvedor("OpenRouteService: resposta sem distances/durations");
+      return {
+        km: json.distances,
+        min: json.durations.map((l) => l.map((s) => (s === null ? null : s / 60))),
+      };
     },
   };
 }
 
-export function provedorOsrm(opts: { url: string; fetch?: Fetch; maxTabela?: number; perfil?: string }): TravelTimeProvider {
+export function provedorOsrm(opts: {
+  url: string;
+  fetch?: Fetch;
+  maxTabela?: number;
+  perfil?: string;
+}): TravelTimeProvider {
   const f = opts.fetch ?? fetch;
   const base = opts.url.replace(/\/+$/, "");
   const perfil = opts.perfil ?? "driving";
@@ -83,14 +112,23 @@ export function provedorOsrm(opts: { url: string; fetch?: Fetch; maxTabela?: num
     nome: "OSRM",
     blocoMaximo: Math.floor((opts.maxTabela ?? 100) / 2),
     async calcular(origens, destinos) {
-      const coords = [...origens, ...destinos].map((p: LatLng) => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(";");
+      const coords = [...origens, ...destinos]
+        .map((p: LatLng) => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`)
+        .join(";");
       const sources = origens.map((_, i) => i).join(";");
       const destinations = destinos.map((_, i) => origens.length + i).join(";");
       const url = `${base}/table/v1/${perfil}/${coords}?sources=${sources}&destinations=${destinations}&annotations=duration,distance`;
       const res = await f(url);
-      if (!res.ok) throw new ErroProvedor(`OSRM respondeu ${res.status}: ${(await res.text()).slice(0, 200)}`);
-      const json = (await res.json()) as { code: string; message?: string; distances?: (number | null)[][]; durations?: (number | null)[][] };
-      if (json.code !== "Ok" || !json.distances || !json.durations) throw new ErroProvedor(`OSRM: ${json.message ?? json.code}`);
+      if (!res.ok)
+        throw new ErroProvedor(`OSRM respondeu ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      const json = (await res.json()) as {
+        code: string;
+        message?: string;
+        distances?: (number | null)[][];
+        durations?: (number | null)[][];
+      };
+      if (json.code !== "Ok" || !json.distances || !json.durations)
+        throw new ErroProvedor(`OSRM: ${json.message ?? json.code}`);
       return {
         km: json.distances.map((l) => l.map((m) => (m === null ? null : m / 1000))),
         min: json.durations.map((l) => l.map((s) => (s === null ? null : s / 60))),

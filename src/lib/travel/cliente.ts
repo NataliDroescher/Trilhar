@@ -44,7 +44,8 @@ function cacheNavegador(provedor: ProvedorViagemId): CachePares & { salvar: () =
 
 export function limparCacheNavegador(): void {
   try {
-    for (const k of Object.keys(localStorage)) if (k.startsWith(PREFIXO)) localStorage.removeItem(k);
+    for (const k of Object.keys(localStorage))
+      if (k.startsWith(PREFIXO)) localStorage.removeItem(k);
   } catch {
     /* ignore */
   }
@@ -59,7 +60,11 @@ export interface MatrizDoDia {
 
 /** Matriz em linha reta (sem rede). */
 export async function matrizLinhaReta(pontos: LatLng[], cfg: Configuracao): Promise<MatrizDoDia> {
-  const r = await calcularMatriz(pontos, provedorLinhaRetaMatriz(cfg.fatorCorrecao, cfg.velocidadeKmh), { get: () => undefined, set: () => {} });
+  const r = await calcularMatriz(
+    pontos,
+    provedorLinhaRetaMatriz(cfg.fatorCorrecao, cfg.velocidadeKmh),
+    { get: () => undefined, set: () => {} },
+  );
   return { matriz: r.matriz, provedor: "linha_reta", requisicoes: 0 };
 }
 
@@ -71,21 +76,31 @@ export async function obterMatriz(
   pontos: LatLng[],
   provedor: ProvedorViagemId,
   cfg: Configuracao,
-  buscarNoServidor: (p: { provedor: "ors" | "osrm"; pontos: LatLng[] }) => Promise<{ matriz: MatrizViagem; requisicoes: number; aviso?: string }>,
+  buscarNoServidor: (p: {
+    provedor: "ors" | "osrm";
+    pontos: LatLng[];
+  }) => Promise<{ matriz: MatrizViagem; requisicoes: number; aviso?: string }>,
 ): Promise<MatrizDoDia> {
   if (provedor === "linha_reta") return matrizLinhaReta(pontos, cfg);
   const cache = cacheNavegador(provedor);
   const unicos = [...new Map(pontos.map((p) => [chavePonto(p), p])).values()];
-  const completo = unicos.every((a) => unicos.every((b) => a === b || cache.get(chavePar(provedor, a, b))));
+  const completo = unicos.every((a) =>
+    unicos.every((b) => a === b || cache.get(chavePar(provedor, a, b))),
+  );
   if (completo) {
-    const r = await calcularMatriz(unicos, { id: provedor, nome: provedor, blocoMaximo: 1, calcular: async () => ({ km: [], min: [] }) }, cache);
+    const r = await calcularMatriz(
+      unicos,
+      { id: provedor, nome: provedor, blocoMaximo: 1, calcular: async () => ({ km: [], min: [] }) },
+      cache,
+    );
     return { matriz: r.matriz, provedor, requisicoes: 0 };
   }
   try {
     const r = await buscarNoServidor({ provedor, pontos: unicos });
     r.matriz.pontos.forEach((a, i) =>
       r.matriz.pontos.forEach((b, j) => {
-        if (i !== j && r.matriz.km[i]?.[j] != null) cache.set(chavePar(provedor, a, b), [r.matriz.km[i]![j]!, r.matriz.min[i]![j] ?? null]);
+        if (i !== j && r.matriz.km[i]?.[j] != null)
+          cache.set(chavePar(provedor, a, b), [r.matriz.km[i]![j]!, r.matriz.min[i]![j] ?? null]);
       }),
     );
     cache.salvar();
@@ -94,7 +109,10 @@ export async function obterMatriz(
     return resultado;
   } catch (e) {
     const linha = await matrizLinhaReta(pontos, cfg);
-    return { ...linha, aviso: `Não foi possível usar ${provedor.toUpperCase()}: ${e instanceof Error ? e.message : String(e)}. Usando linha reta.` };
+    return {
+      ...linha,
+      aviso: `Não foi possível usar ${provedor.toUpperCase()}: ${e instanceof Error ? e.message : String(e)}. Usando linha reta.`,
+    };
   }
 }
 
@@ -105,7 +123,12 @@ export interface ViagemDoDia {
 }
 
 /** Junta matriz + estimativa de reserva + ajustes do planejador numa função de viagem para o motor. */
-export function montarViagem(matriz: MatrizViagem | null, cfg: Configuracao, ajustes: AjustesViagem, dataPlano: Date): ViagemDoDia {
+export function montarViagem(
+  matriz: MatrizViagem | null,
+  cfg: Configuracao,
+  ajustes: AjustesViagem,
+  dataPlano: Date,
+): ViagemDoDia {
   const fator = cfg.fatorCorrecao > 0 ? cfg.fatorCorrecao : 1;
   const distReta = (a: LatLng, b: LatLng) => haversineKm(a, b) * fator;
   const reserva = viagemPorVelocidade(distReta, cfg.velocidadeKmh);
