@@ -1,12 +1,26 @@
 import { useMemo } from "react";
 import type { Equipe, Parada } from "@/lib/domain/types";
-import { provedorLinhaReta } from "@/lib/routing/distance";
-import { calcularMetricas, type MetricasRota } from "@/lib/routing/metrics";
+import { aplicarRequisitosPorTipo } from "@/lib/excel/visitas";
+import type { MetricasRota } from "@/lib/routing/metrics";
+import { criarContexto } from "@/lib/scheduling/contexto";
+import { metricasDaRota } from "@/lib/scheduling/metricas";
+import { folgaPorSla } from "@/lib/travel/ajustes";
+import { dataLocal, montarViagem } from "@/lib/travel/cliente";
 import { mapaAtribuicao, useAppStore } from "@/store/useAppStore";
 
-export function useParadasPorId() {
+/** Visitas do dataset com os requisitos cadastrados na tela aplicados. */
+export function useParadas(): Parada[] {
   const dataset = useAppStore((s) => s.dataset);
-  return useMemo(() => new Map((dataset?.paradas ?? []).map((p) => [p.id, p])), [dataset]);
+  const requisitosTipo = useAppStore((s) => s.requisitosTipo);
+  return useMemo(
+    () => aplicarRequisitosPorTipo(dataset?.paradas ?? [], requisitosTipo),
+    [dataset, requisitosTipo],
+  );
+}
+
+export function useParadasPorId() {
+  const paradas = useParadas();
+  return useMemo(() => new Map(paradas.map((p) => [p.id, p])), [paradas]);
 }
 
 export function useAtribuicoes() {
@@ -14,9 +28,35 @@ export function useAtribuicoes() {
   return useMemo(() => mapaAtribuicao(rotas), [rotas]);
 }
 
+/** Viagem do dia: matriz carregada (ou linha reta) + ajustes do planejador. */
+export function useViagemDoDia() {
+  const matriz = useAppStore((s) => s.matrizViagem);
+  const cfg = useAppStore((s) => s.cfg);
+  const ajustes = useAppStore((s) => s.ajustesViagem);
+  const data = useAppStore((s) => s.programacao.data);
+  return useMemo(
+    () => montarViagem(matriz?.matriz ?? null, cfg, ajustes, dataLocal(data)),
+    [matriz, cfg, ajustes, data],
+  );
+}
+
 export function useDistancia() {
-  const fator = useAppStore((s) => s.cfg.fatorCorrecao);
-  return useMemo(() => provedorLinhaReta(fator).distanciaKm, [fator]);
+  return useViagemDoDia().dist;
+}
+
+/** Contexto do motor para exibição (mesma simulação usada na programação). */
+export function useContextoMotor() {
+  const cfg = useAppStore((s) => s.cfg);
+  const ajustes = useAppStore((s) => s.ajustesViagem);
+  const vd = useViagemDoDia();
+  return useMemo(
+    () =>
+      criarContexto(cfg, vd.dist, {
+        viagem: vd.viagem,
+        folgaViagem: folgaPorSla(ajustes.folgaSla, new Date()),
+      }),
+    [cfg, vd, ajustes.folgaSla],
+  );
 }
 
 export interface RoteiroEquipe {
@@ -28,15 +68,16 @@ export interface RoteiroEquipe {
 export function useRoteiros(): RoteiroEquipe[] {
   const equipes = useAppStore((s) => s.equipes);
   const rotas = useAppStore((s) => s.rotas);
-  const cfg = useAppStore((s) => s.cfg);
   const porId = useParadasPorId();
-  const dist = useDistancia();
+  const ctx = useContextoMotor();
   return useMemo(
     () =>
       equipes.map((equipe) => {
-        const paradas = (rotas[equipe.id] ?? []).map((id) => porId.get(id)).filter((p): p is Parada => !!p);
-        return { equipe, paradas, metricas: calcularMetricas(equipe, paradas, cfg, dist) };
+        const paradas = (rotas[equipe.id] ?? [])
+          .map((id) => porId.get(id))
+          .filter((p): p is Parada => !!p);
+        return { equipe, paradas, metricas: metricasDaRota(equipe, paradas, ctx) };
       }),
-    [equipes, rotas, cfg, porId, dist],
+    [equipes, rotas, porId, ctx],
   );
 }

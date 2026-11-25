@@ -1,6 +1,12 @@
 import type { LatLng } from "@/lib/domain/types";
 import type { LimitadorCota } from "./limitador";
-import { chavePar, chavePonto, particionar, type MatrizViagem, type TravelTimeProvider } from "./tipos";
+import {
+  chavePar,
+  chavePonto,
+  particionar,
+  type MatrizViagem,
+  type TravelTimeProvider,
+} from "./tipos";
 
 /** Cache de pares [km, min]. O tempo-base não depende do horário (sem trânsito), então a chave é só o par. */
 export interface CachePares {
@@ -65,8 +71,12 @@ export async function calcularMatriz(
   if (faltando.size) {
     const origens = [...linhas];
     const destinos = [...colunas];
-    for (const bo of particionar(origens.length, provedor.blocoMaximo).map((b) => b.map((k) => origens[k]!)))
-      for (const bd of particionar(destinos.length, provedor.blocoMaximo).map((b) => b.map((k) => destinos[k]!))) {
+    for (const bo of particionar(origens.length, provedor.blocoMaximo).map((b) =>
+      b.map((k) => origens[k]!),
+    ))
+      for (const bd of particionar(destinos.length, provedor.blocoMaximo).map((b) =>
+        b.map((k) => destinos[k]!),
+      )) {
         if (!bo.some((i) => bd.some((j) => faltando.has(`${i},${j}`)))) continue;
         await limitador?.consumir();
         const r = await provedor.calcular(
@@ -76,13 +86,15 @@ export async function calcularMatriz(
         requisicoes++;
         bo.forEach((i, a) =>
           bd.forEach((j, b) => {
-            if (i === j) return;
+            // Só preenche o que faltava: pares do cache não são sobrescritos pela resposta do bloco.
+            if (i === j || !faltando.delete(`${i},${j}`)) return;
             const vKm = r.km[a]?.[b] ?? null;
             const vMin = r.min[a]?.[b] ?? null;
             km[i]![j] = vKm;
             min[i]![j] = vMin;
-            if (faltando.delete(`${i},${j}`)) paresNovos++;
-            cache.set(chavePar(provedor.id, pontos[i]!, pontos[j]!), [vKm, vMin]);
+            paresNovos++;
+            if (vKm !== null && vMin !== null)
+              cache.set(chavePar(provedor.id, pontos[i]!, pontos[j]!), [vKm, vMin]);
           }),
         );
       }

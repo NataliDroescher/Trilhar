@@ -9,15 +9,18 @@ objetivos suaves com pesos configuráveis.
 
 ```sh
 npm install
-cp .env.example .env   # preencha as variáveis do Supabase
+cp .env.example .env   # opcional: chave do ORS / URL do OSRM
 npm run dev            # http://localhost:3000
 npm test               # testes (vitest)
 npm run build          # gera .output/ (servidor Node por padrão)
 node .output/server/index.mjs
 ```
 
-Variáveis de ambiente: veja [.env.example](.env.example). Nenhum segredo fica no código.
-O alvo de deploy é definido por `NITRO_PRESET` (padrão `node-server`).
+Variáveis de ambiente: veja [.env.example](.env.example). Nenhum segredo fica no código;
+o servidor lê o `.env` local ao iniciar. O alvo de deploy é definido por `NITRO_PRESET`
+(padrão `node-server`). Nesta fase o app roda na máquina do planejador, **sem login**:
+programações e cadastros ficam no navegador (`src/lib/persistence/programacoes.ts` define
+o contrato para ligar um banco depois).
 
 ## Estrutura
 
@@ -25,9 +28,12 @@ O alvo de deploy é definido por `NITRO_PRESET` (padrão `node-server`).
 |---|---|
 | `src/lib/scheduling/` | Motor de programação (restrições, objetivos, perfis, solvers) |
 | `src/lib/routing/` | Regras originais (prioridade / menor roteiro), distância e métricas |
+| `src/lib/travel/` | Tempo de viagem: provedores, matriz em blocos, cache, ajustes |
+| `src/server/` | Código só de servidor (chaves de API, cache em disco) |
 | `src/lib/excel/` | Leitura das planilhas e montagem das visitas |
 | `src/store/` | Estado da tela (zustand, rascunho no localStorage) |
-| `src/components/app/` | Interface (mapa Leaflet, painéis, diálogos) |
+| `src/components/app/` | Interface (mapa Leaflet, painéis, diálogos, `cadastros/`) |
+| `docker/osrm/` | OSRM autohospedado (opcional) |
 | `src/test/` | Testes unitários, de cenário e de caracterização |
 
 ## Motor de programação
@@ -52,6 +58,7 @@ por equipe (ex.: "Equipe Alfa: falta ELETRICA nível 3 (tem 2)").
 | DEPENDENCIA | Nota B só começa depois que A termina (mesmo em equipes diferentes) |
 | RAIO | Distância da base ≤ raio máximo da equipe |
 | KM / SERVICOS | Limites de KM e de serviços por equipe |
+| ACESSO | Destino dentro de um bloqueio cadastrado, no horário da viagem |
 | SINCRONISMO | Notas que exigem 2+ equipes ficam para atribuição manual (modelo pronto; motor na Fase 7) |
 
 ### Objetivos suaves (`objetivos.ts`) e perfis (`perfis.ts`)
@@ -81,6 +88,45 @@ solver (`motor/solver.ts`): quando o porte exigir, a recomendação é um `Solve
 um microserviço Python com OR-Tools (Apache 2.0, suporta janelas, habilidades via veículos
 permitidos, precedência e penalidades), validando a resposta com as mesmas restrições.
 
+## Tempo de viagem (custo zero)
+
+`TravelTimeProvider` (`src/lib/travel/`) devolve a matriz de km e minutos entre os pontos do
+dia. Provedores, escolhidos em **Cadastros → Deslocamento**:
+
+| Provedor | Configuração | Limites |
+|---|---|---|
+| Linha reta × fator | nenhuma (padrão) | — |
+| OpenRouteService | `ORS_API_KEY` (plano gratuito em account.heigit.org) | ~500 matrizes/dia, 40/min, até 3.500 pares por requisição — confira no painel da sua conta e ajuste `ORS_MATRIZ_*` |
+| OSRM autohospedado | `OSRM_URL` (ver `docker/osrm/`) | sem cota; `--max-table-size` do servidor |
+
+- A matriz é pedida em blocos que respeitam o limite por requisição e só para os pares que
+  faltam no cache. O cache é por par de pontos e fica no disco do servidor
+  (`.cache/viagem/`) e no navegador; a cota diária consumida do ORS também é persistida.
+- Sem trânsito em tempo real, o tempo-base não muda com o horário. O horário entra nos
+  **ajustes** cadastrados pelo planejador: multiplicadores por faixa de horário, dia e
+  região; bloqueios e lentidões com período; zonas de risco; folga extra para SLA apertado.
+- Se o provedor falhar ou a cota acabar, o app avisa e usa linha reta nos pares que faltam.
+- **Não use servidores públicos de demonstração** (ex.: router.project-osrm.org) em produção.
+- Dados de mapa e rotas: **© OpenStreetMap contributors** (crédito exibido no mapa e nos cadastros).
+
+### OSRM local (opcional)
+
+```powershell
+cd docker/osrm
+.\preparar.ps1          # baixa o mapa da Região Sul (Geofabrik) e pré-processa
+docker compose up -d     # servidor em http://localhost:5000
+```
+
+Depois, no `.env`: `OSRM_URL=http://localhost:5000` (e, se quiser como padrão, `TRAVEL_PROVIDER=osrm`).
+
+## Cadastros (botão "Cadastros" no cabeçalho)
+
+- **Equipes**: habilidades e níveis, início e duração da jornada, almoço, hora extra, raio, estoque.
+  Valores editados aqui têm precedência sobre a planilha.
+- **Tipos de serviço**: habilidades, materiais, limites climáticos e equipes simultâneas.
+- **Deslocamento**: provedor, folga de SLA, multiplicadores de horário, bloqueios/lentidões e
+  zonas de risco. As áreas são desenhadas no mapa (círculo, polígono ou via) e aparecem nele.
+
 ## Planilhas
 
 As cinco planilhas originais continuam iguais. As colunas abaixo são **opcionais**;
@@ -99,15 +145,20 @@ Notas do mesmo equipamento com janelas que não se cruzam viram visitas separada
 
 ## Decisões e limitações
 
-- **Lovable removido** (nov/2026): build com `vite.config.ts` próprio; login Google direto
-  pelo Supabase (habilite o provedor no painel do Supabase).
-- **Distância**: ainda linha reta × fator de correção, a velocidade média constante.
-  Fase 3 traz OpenRouteService (plano gratuito) e OSRM/Valhalla autohospedado.
+- **Lovable removido** (nov/2026): build com `vite.config.ts` próprio. Login e Supabase do
+  Lovable Cloud também foram removidos; programações e cadastros ficam no navegador até
+  haver um banco próprio.
+- **Bloqueio de via**: sem a geometria real da rota, "o trajeto atravessa a área" é estimado
+  pelo segmento reto entre os pontos (amostrado a cada ~200 m). Bloqueio com destino dentro
+  da área é exato.
+- **Regras originais com distância real**: os perfis "Por prioridade" e "Por menor roteiro"
+  usam o km da matriz e a velocidade média internamente; o resultado é depois validado com os
+  tempos reais da matriz e os ajustes (o que violar sai e é reinserido onde couber).
 - **Clima**: a restrição existe, mas ainda não há provedor de previsão (Fase 4, Open-Meteo).
   > ⚠️ O Open-Meteo é gratuito **apenas para uso não comercial** (~10.000 chamadas/dia).
   > Antes de cobrar clientes, contratar o plano comercial ou hospedar instância própria.
 - Requisitos de notas do mesmo equipamento são somados numa visita só (união das
   habilidades); se nenhuma equipe tiver todas, a visita fica sem atribuição com o motivo.
-- Os atributos novos das equipes vêm da planilha e ainda não são salvos no banco junto
-  com a programação (dependem da decisão sobre o banco de dados).
+- Cadastros e programações salvas ficam no `localStorage` do navegador: limpar os dados do
+  navegador apaga tudo. A troca por banco é a próxima decisão de infraestrutura.
 - Atribuição obrigatória "© OpenStreetMap contributors" onde houver mapa/rotas.

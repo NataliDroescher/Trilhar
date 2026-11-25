@@ -38,3 +38,6 @@ dist-ssr
 
 # Cache local de matrizes de viagem e cota do ORS
 .cache/
+
+# Dados do OSRM (mapas baixados e pré-processados)
+docker/osrm/dados/

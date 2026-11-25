@@ -287,7 +287,21 @@ function CartaoEquipe({ roteiro }: { roteiro: RoteiroEquipe }) {
             >
               {minParaHoraSafe(metricas.fimMin)}
             </span>
+            {(metricas.horaExtraMin ?? 0) > 0.5 && (
+              <>
+                {" "}
+                · hora extra{" "}
+                <span className="tabular">{fmtDuracao(metricas.horaExtraMin ?? 0)}</span>
+              </>
+            )}
           </div>
+          {!!metricas.alertas?.length && (
+            <ul className="mt-1.5 space-y-0.5 rounded-md border border-destructive/40 bg-destructive/5 px-2 py-1 text-[11px] text-destructive">
+              {metricas.alertas.map((a, i) => (
+                <li key={i}>{a}</li>
+              ))}
+            </ul>
+          )}
         </div>
         <CollapsibleContent>
           {paradas.length === 0 ? (
@@ -377,6 +391,8 @@ function LinhaParada({
           {trecho && (
             <span className="tabular ml-auto text-[11px] text-muted-foreground">
               {minParaHoraSafe(trecho.chegadaMin)}
+              {trecho.inicioServicoMin !== undefined &&
+                ` · início ${minParaHoraSafe(trecho.inicioServicoMin)}`}
             </span>
           )}
         </div>
@@ -393,9 +409,15 @@ function LinhaParada({
           ))}
         </div>
         {trecho && (
-          <div className="tabular mt-0.5 text-[10.5px] text-muted-foreground">
+          <div
+            className="tabular mt-0.5 text-[10.5px] text-muted-foreground"
+            title={trecho.ajustes?.join(" · ")}
+          >
             trecho {fmtKm(trecho.distanciaKm)} · {fmtDuracao(trecho.deslocamentoMin)} de
             deslocamento
+            {!!trecho.ajustes?.length && (
+              <span className="text-warning"> · {trecho.ajustes.length} ajuste(s)</span>
+            )}
           </div>
         )}
       </div>

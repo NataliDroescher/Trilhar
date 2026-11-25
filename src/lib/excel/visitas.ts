@@ -13,6 +13,7 @@
 import type { Equipamento, Nota, Parada } from "@/lib/domain/types";
 import type { JanelaTempo, LimitesClimaticos, RequisitosServico } from "@/lib/scheduling/modelo";
 import { compararDatas } from "./buildDataset";
+import { normalizeKey } from "./normalize";
 
 export function prazoDaNota(n: Nota): Date | null {
   if (n.dataLimite) return n.dataLimite;
@@ -160,4 +161,27 @@ export function montarVisitas(
     (a, b) => a.prioridade - b.prioridade || compararDatas(a.dataMaisAntiga, b.dataMaisAntiga),
   );
   return paradas;
+}
+
+/**
+ * Aplica requisitos cadastrados na tela (por tipo de serviço, chave normalizada) sobre as visitas.
+ * Devolve as mesmas visitas se não houver nada cadastrado.
+ */
+export function aplicarRequisitosPorTipo(
+  paradas: Parada[],
+  porTipo: Record<string, RequisitosServico>,
+): Parada[] {
+  if (!Object.keys(porTipo).length) return paradas;
+  return paradas.map((p) => {
+    if (!p.notas.some((n) => porTipo[normalizeKey(n.tipoServico)])) return p;
+    const notas = p.notas.map((n) => {
+      const r = porTipo[normalizeKey(n.tipoServico)];
+      return r ? { ...n, requisitos: r } : n;
+    });
+    const novo: Parada = { ...p, notas };
+    const requisitos = combinarRequisitos(notas.map((n) => n.requisitos));
+    if (requisitos) novo.requisitos = requisitos;
+    else delete novo.requisitos;
+    return novo;
+  });
 }

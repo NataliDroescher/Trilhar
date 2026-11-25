@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   ChevronDown,
+  ClipboardList,
   Download,
   FileSpreadsheet,
   FolderOpen,
@@ -206,13 +207,16 @@ export function Cabecalho() {
         >
           <Save className="h-4 w-4" /> <span className="hidden xl:inline">Salvar</span>
         </Button>
+        <Button variant="header" size="sm" onClick={() => setAbrir(true)} title="Abrir programação">
+          <FolderOpen className="h-4 w-4" /> <span className="hidden xl:inline">Abrir</span>
+        </Button>
         <Button
           variant="header"
           size="sm"
-          onClick={() => setAbrir(true)}
-          title="Abrir programação"
+          onClick={() => useAppStore.getState().abrirCadastros("equipes")}
+          title="Cadastros: equipes, tipos de serviço e deslocamento"
         >
-          <FolderOpen className="h-4 w-4" /> <span className="hidden xl:inline">Abrir</span>
+          <ClipboardList className="h-4 w-4" /> <span className="hidden xl:inline">Cadastros</span>
         </Button>
         <ConfigPopover />
         <Button
@@ -223,7 +227,13 @@ export function Cabecalho() {
         >
           {escuro ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </Button>
-        <Button variant="header" size="icon" onClick={novaProgramacao} title="Nova programação" aria-label="Nova programação">
+        <Button
+          variant="header"
+          size="icon"
+          onClick={novaProgramacao}
+          title="Nova programação"
+          aria-label="Nova programação"
+        >
           <FilePlus2 className="h-4 w-4" />
         </Button>
       </div>

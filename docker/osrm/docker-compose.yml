@@ -1,0 +1,16 @@
+# OSRM autohospedado para o Roteirizador de Notas (custo zero, sem cota).
+#
+# 1. Prepare os dados uma vez:  ./preparar.ps1   (Windows)   ou   ./preparar.sh   (Linux/macOS)
+# 2. Suba o servidor:           docker compose up -d
+# 3. No .env do projeto:        TRAVEL_PROVIDER=osrm  e  OSRM_URL=http://localhost:5000
+#
+# Dados © OpenStreetMap contributors (ODbL). Atribuição obrigatória onde resultados forem exibidos.
+services:
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    command: osrm-routed --algorithm mld --max-table-size 1000 /data/regiao.osrm
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./dados:/data
+    restart: unless-stopped

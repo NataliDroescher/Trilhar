@@ -8,12 +8,17 @@ import { classePrioridade, corEquipe, fmtData, fmtDuracao, resolverCor } from "@
 import { useAtribuicoes } from "@/hooks/useRoteiro";
 import { useAppStore } from "@/store/useAppStore";
 import { useParadasFiltradas } from "@/hooks/useParadasFiltradas";
+import { haversineKm } from "@/lib/routing/distance";
+import type { Area } from "@/lib/travel/geometria";
 import { cn } from "@/lib/utils";
 
 type Modo = "nenhum" | "retangulo" | "poligono";
 
 const esc = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+  s.replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
+  );
 
 function htmlPopup(p: Parada, equipe: Equipe | undefined, ordem: number | undefined) {
   const notas = p.notas
@@ -41,8 +46,12 @@ function htmlPopup(p: Parada, equipe: Equipe | undefined, ordem: number | undefi
 function pontoNoPoligono(pt: { lat: number; lng: number }, poly: { lat: number; lng: number }[]) {
   let dentro = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const xi = poly[i]!.lng, yi = poly[i]!.lat, xj = poly[j]!.lng, yj = poly[j]!.lat;
-    if (yi > pt.lat !== yj > pt.lat && pt.lng < ((xj - xi) * (pt.lat - yi)) / (yj - yi) + xi) dentro = !dentro;
+    const xi = poly[i]!.lng,
+      yi = poly[i]!.lat,
+      xj = poly[j]!.lng,
+      yj = poly[j]!.lat;
+    if (yi > pt.lat !== yj > pt.lat && pt.lng < ((xj - xi) * (pt.lat - yi)) / (yj - yi) + xi)
+      dentro = !dentro;
   }
   return dentro;
 }
@@ -53,6 +62,7 @@ export default function MapaNotas() {
   const mapRef = useRef<Leaflet.Map | null>(null);
   const pontosRef = useRef<Leaflet.FeatureGroup | null>(null);
   const rotasRef = useRef<Leaflet.LayerGroup | null>(null);
+  const areasRef = useRef<Leaflet.LayerGroup | null>(null);
   const marcadores = useRef(new Map<string, Leaflet.Marker>());
   const ajustouRef = useRef<unknown>(null);
   const [pronto, setPronto] = useState(false);
@@ -68,6 +78,8 @@ export default function MapaNotas() {
   const cfg = useAppStore((s) => s.cfg);
   const dataset = useAppStore((s) => s.dataset);
   const foco = useAppStore((s) => s.foco);
+  const ajustesViagem = useAppStore((s) => s.ajustesViagem);
+  const desenho = useAppStore((s) => s.desenhoArea);
   const selSet = useMemo(() => new Set(selecao), [selecao]);
   const equipesPorId = useMemo(() => new Map(equipes.map((e) => [e.id, e])), [equipes]);
   const paradasRef = useRef(paradas);
@@ -82,15 +94,18 @@ export default function MapaNotas() {
       await import("leaflet.markercluster");
       if (cancelado || !container.current) return;
       LRef.current = L;
-      const map = L.map(container.current, { zoomControl: false, preferCanvas: false, boxZoom: false }).setView(
-        [-30.0346, -51.2177],
-        12,
-      );
+      const map = L.map(container.current, {
+        zoomControl: false,
+        preferCanvas: false,
+        boxZoom: false,
+      }).setView([-30.0346, -51.2177], 12);
       L.control.zoom({ position: "bottomright" }).addTo(map);
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       }).addTo(map);
+      areasRef.current = L.layerGroup().addTo(map);
       rotasRef.current = L.layerGroup().addTo(map);
       mapRef.current = map;
       map.getContainer().addEventListener("click", (ev) => {
@@ -127,7 +142,9 @@ export default function MapaNotas() {
           spiderfyOnMaxZoom: true,
           iconCreateFunction: (cluster) => {
             const filhos = cluster.getAllChildMarkers();
-            const melhor = Math.min(...filhos.map((m) => (m.options as { prioridade?: number }).prioridade ?? 9));
+            const melhor = Math.min(
+              ...filhos.map((m) => (m.options as { prioridade?: number }).prioridade ?? 9),
+            );
             const n = cluster.getChildCount();
             const tam = n < 10 ? 34 : n < 50 ? 40 : 46;
             return L.divIcon({
@@ -142,7 +159,12 @@ export default function MapaNotas() {
     for (const p of paradas) {
       const a = atrib.get(p.id);
       const eq = a ? equipesPorId.get(a.equipeId) : undefined;
-      const classes = ["pin", classePrioridade(p.prioridade), eq ? "atribuido" : "", selSet.has(p.id) ? "selecionado" : ""].join(" ");
+      const classes = [
+        "pin",
+        classePrioridade(p.prioridade),
+        eq ? "atribuido" : "",
+        selSet.has(p.id) ? "selecionado" : "",
+      ].join(" ");
       const conteudo = a ? `<span class="pin-ordem">${a.ordem}</span>` : "";
       const contagem = p.notas.length > 1 ? `<span class="pin-count">${p.notas.length}</span>` : "";
       const tam = eq ? 30 : 26;
@@ -153,7 +175,11 @@ export default function MapaNotas() {
         iconAnchor: [tam / 2, tam / 2],
         popupAnchor: [0, -tam / 2],
       });
-      const m = L.marker([p.lat, p.lng], { icon, prioridade: p.prioridade, keyboard: false } as Leaflet.MarkerOptions);
+      const m = L.marker([p.lat, p.lng], {
+        icon,
+        prioridade: p.prioridade,
+        keyboard: false,
+      } as Leaflet.MarkerOptions);
       m.on("click", (ev: Leaflet.LeafletMouseEvent) => {
         const oe = ev.originalEvent;
         if (oe.ctrlKey || oe.shiftKey || oe.metaKey) {
@@ -171,14 +197,23 @@ export default function MapaNotas() {
     }
     for (const n of dataset?.executadas ?? []) {
       if (n.lat == null || n.lng == null) continue;
-      const icon = L.divIcon({ html: `<div class="pin executada" title="Nota executada">✓</div>`, className: "", iconSize: [24, 24], iconAnchor: [12, 12] });
-      grupo.addLayer(L.marker([n.lat, n.lng], { icon, prioridade: 9, keyboard: false } as Leaflet.MarkerOptions));
+      const icon = L.divIcon({
+        html: `<div class="pin executada" title="Nota executada">✓</div>`,
+        className: "",
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+      });
+      grupo.addLayer(
+        L.marker([n.lat, n.lng], { icon, prioridade: 9, keyboard: false } as Leaflet.MarkerOptions),
+      );
     }
     grupo.addTo(map);
     pontosRef.current = grupo;
     if (ajustouRef.current !== dataset && paradas.length) {
       ajustouRef.current = dataset;
-      map.fitBounds(L.latLngBounds(paradas.map((p) => [p.lat, p.lng] as [number, number])).pad(0.08));
+      map.fitBounds(
+        L.latLngBounds(paradas.map((p) => [p.lat, p.lng] as [number, number])).pad(0.08),
+      );
     }
   }, [pronto, paradas, atrib, selSet, equipesPorId, agrupar, dataset]);
 
@@ -195,22 +230,42 @@ export default function MapaNotas() {
       if (!e.ativa && !ids.length) continue;
       const pts = ids.map((id) => porId.get(id)).filter((p): p is Parada => !!p);
       if (pts.length) {
-        const linha: [number, number][] = [[e.base.lat, e.base.lng], ...pts.map((p) => [p.lat, p.lng] as [number, number])];
-        L.polyline(linha, { color: cor, weight: 4, opacity: 1, lineJoin: "round", className: "rota-equipe" }).addTo(camada);
+        const linha: [number, number][] = [
+          [e.base.lat, e.base.lng],
+          ...pts.map((p) => [p.lat, p.lng] as [number, number]),
+        ];
+        L.polyline(linha, {
+          color: cor,
+          weight: 4,
+          opacity: 1,
+          lineJoin: "round",
+          className: "rota-equipe",
+        }).addTo(camada);
         for (let i = 0; i < linha.length - 1; i++) {
-          const a = linha[i]!, b = linha[i + 1]!;
-          const angulo = Math.atan2(a[0] - b[0], b[1] - a[1]) * 180 / Math.PI;
+          const a = linha[i]!,
+            b = linha[i + 1]!;
+          const angulo = (Math.atan2(a[0] - b[0], b[1] - a[1]) * 180) / Math.PI;
           L.marker([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], {
             interactive: false,
-            icon: L.divIcon({ html: `<span class="rota-seta" style="--arrow-color:${cor};transform:rotate(${angulo}deg)">➤</span>`, className: "", iconSize: [20, 20], iconAnchor: [10, 10] }),
+            icon: L.divIcon({
+              html: `<span class="rota-seta" style="--arrow-color:${cor};transform:rotate(${angulo}deg)">➤</span>`,
+              className: "",
+              iconSize: [20, 20],
+              iconAnchor: [10, 10],
+            }),
           }).addTo(camada);
         }
         if (cfg.retornarBase) {
           const u = pts[pts.length - 1]!;
-          const angulo = Math.atan2(u.lat - e.base.lat, e.base.lng - u.lng) * 180 / Math.PI;
+          const angulo = (Math.atan2(u.lat - e.base.lat, e.base.lng - u.lng) * 180) / Math.PI;
           L.marker([(u.lat + e.base.lat) / 2, (u.lng + e.base.lng) / 2], {
             interactive: false,
-            icon: L.divIcon({ html: `<span class="rota-seta" style="--arrow-color:${cor};transform:rotate(${angulo}deg)">➤</span>`, className: "", iconSize: [20, 20], iconAnchor: [10, 10] }),
+            icon: L.divIcon({
+              html: `<span class="rota-seta" style="--arrow-color:${cor};transform:rotate(${angulo}deg)">➤</span>`,
+              className: "",
+              iconSize: [20, 20],
+              iconAnchor: [10, 10],
+            }),
           }).addTo(camada);
           L.polyline(
             [
@@ -235,6 +290,114 @@ export default function MapaNotas() {
     }
   }, [pronto, equipes, rotas, dataset, cfg.retornarBase, tema]);
 
+  // Áreas cadastradas (bloqueios, lentidões, zonas de risco, multiplicadores regionais)
+  useEffect(() => {
+    const L = LRef.current;
+    const camada = areasRef.current;
+    if (!pronto || !L || !camada) return;
+    camada.clearLayers();
+    const desenhar = (area: Area | null, cor: string, rotulo: string, tracejado = false) => {
+      if (!area || (area.tipo === "circulo" && area.raioKm <= 0)) return;
+      const estilo = {
+        color: cor,
+        weight: 2,
+        fillOpacity: 0.12,
+        dashArray: tracejado ? "6 6" : undefined,
+        interactive: true,
+      };
+      const forma =
+        area.tipo === "circulo"
+          ? L.circle([area.centro.lat, area.centro.lng], { ...estilo, radius: area.raioKm * 1000 })
+          : area.tipo === "poligono"
+            ? L.polygon(
+                area.pontos.map((x) => [x.lat, x.lng] as [number, number]),
+                estilo,
+              )
+            : L.polyline(
+                area.pontos.map((x) => [x.lat, x.lng] as [number, number]),
+                { ...estilo, weight: Math.max(4, area.larguraM / 15), opacity: 0.6 },
+              );
+      forma.bindTooltip(rotulo, { sticky: true }).addTo(camada);
+    };
+    for (const b of ajustesViagem.bloqueios)
+      if (b.ativo)
+        desenhar(
+          b.area,
+          b.tipo === "bloqueio" ? "#dc2626" : "#f59e0b",
+          `${b.tipo === "bloqueio" ? "Bloqueio" : "Lentidão"}: ${b.descricao}`,
+        );
+    for (const z of ajustesViagem.zonasRisco)
+      if (z.ativo)
+        desenhar(z.area, "#7c3aed", `Zona de risco: ${z.nome} (+${z.penalidadeMin} min)`);
+    for (const m of ajustesViagem.multiplicadores)
+      if (m.ativo) desenhar(m.area, "#2563eb", `${m.nome} ×${m.fator}`, true);
+  }, [pronto, ajustesViagem]);
+
+  // Desenho de área para os cadastros de deslocamento
+  useEffect(() => {
+    const L = LRef.current;
+    const map = mapRef.current;
+    if (!L || !map || !desenho) return;
+    const concluir = useAppStore.getState().concluirDesenho;
+    map.doubleClickZoom.disable();
+    const cor = "#dc2626";
+    const pontos: Leaflet.LatLng[] = [];
+    let forma: Leaflet.Circle | Leaflet.Polyline | null = null;
+    const click = (e: Leaflet.LeafletMouseEvent) => {
+      if (desenho.tipo === "circulo") {
+        if (!pontos.length) {
+          pontos.push(e.latlng);
+          forma = L.circle(e.latlng, { radius: 1, color: cor, weight: 2, dashArray: "5 5" }).addTo(
+            map,
+          );
+        } else {
+          concluir({
+            tipo: "circulo",
+            centro: { lat: pontos[0]!.lat, lng: pontos[0]!.lng },
+            raioKm: Math.max(0.05, haversineKm(pontos[0]!, e.latlng)),
+          });
+        }
+        return;
+      }
+      pontos.push(e.latlng);
+      if (!forma)
+        forma = L.polyline(pontos, { color: cor, weight: 3, dashArray: "5 5" }).addTo(map);
+      else (forma as Leaflet.Polyline).setLatLngs(pontos);
+    };
+    const move = (e: Leaflet.LeafletMouseEvent) => {
+      if (desenho.tipo === "circulo" && pontos.length && forma)
+        (forma as Leaflet.Circle).setRadius(haversineKm(pontos[0]!, e.latlng) * 1000);
+      else if (pontos.length && forma)
+        (forma as Leaflet.Polyline).setLatLngs([...pontos, e.latlng]);
+    };
+    const dbl = () => {
+      // o duplo clique também dispara dois cliques: remove o ponto repetido
+      while (
+        pontos.length >= 2 &&
+        pontos[pontos.length - 1]!.distanceTo(pontos[pontos.length - 2]!) < 1
+      )
+        pontos.pop();
+      const pts = pontos.map((x) => ({ lat: x.lat, lng: x.lng }));
+      if (desenho.tipo === "poligono" && pts.length >= 3)
+        concluir({ tipo: "poligono", pontos: pts });
+      if (desenho.tipo === "via" && pts.length >= 2)
+        concluir({ tipo: "via", pontos: pts, larguraM: 60 });
+    };
+    const tecla = (e: KeyboardEvent) => e.key === "Escape" && concluir(null);
+    map.on("click", click);
+    map.on("mousemove", move);
+    map.on("dblclick", dbl);
+    window.addEventListener("keydown", tecla);
+    return () => {
+      map.off("click", click);
+      map.off("mousemove", move);
+      map.off("dblclick", dbl);
+      window.removeEventListener("keydown", tecla);
+      forma?.remove();
+      map.doubleClickZoom.enable();
+    };
+  }, [desenho]);
+
   // Foco a partir da lista
   useEffect(() => {
     const map = mapRef.current;
@@ -242,9 +405,14 @@ export default function MapaNotas() {
     if (!foco || !map || !L) return;
     const m = marcadores.current.get(foco.id);
     if (!m) return;
-    const abrir = () => m.fire("click", { originalEvent: new MouseEvent("click"), latlng: m.getLatLng() });
+    const abrir = () =>
+      m.fire("click", { originalEvent: new MouseEvent("click"), latlng: m.getLatLng() });
     const g = pontosRef.current as Leaflet.MarkerClusterGroup | null;
-    if (g && "zoomToShowLayer" in g) g.zoomToShowLayer(m, () => { map.panTo(m.getLatLng()); abrir(); });
+    if (g && "zoomToShowLayer" in g)
+      g.zoomToShowLayer(m, () => {
+        map.panTo(m.getLatLng());
+        abrir();
+      });
     else {
       map.setView(m.getLatLng(), Math.max(map.getZoom(), 15));
       abrir();
@@ -273,11 +441,18 @@ export default function MapaNotas() {
     const down = (e: Leaflet.LeafletMouseEvent) => {
       if (modo !== "retangulo") return;
       inicio = e.latlng;
-      forma = L.rectangle(L.latLngBounds(e.latlng, e.latlng), { color: corSel, weight: 2, dashArray: "5 5", fillOpacity: 0.12 }).addTo(map);
+      forma = L.rectangle(L.latLngBounds(e.latlng, e.latlng), {
+        color: corSel,
+        weight: 2,
+        dashArray: "5 5",
+        fillOpacity: 0.12,
+      }).addTo(map);
     };
     const move = (e: Leaflet.LeafletMouseEvent) => {
-      if (modo === "retangulo" && inicio && forma) (forma as Leaflet.Rectangle).setBounds(L.latLngBounds(inicio, e.latlng));
-      if (modo === "poligono" && vertices.length && forma) (forma as Leaflet.Polyline).setLatLngs([...vertices, e.latlng]);
+      if (modo === "retangulo" && inicio && forma)
+        (forma as Leaflet.Rectangle).setBounds(L.latLngBounds(inicio, e.latlng));
+      if (modo === "poligono" && vertices.length && forma)
+        (forma as Leaflet.Polyline).setLatLngs([...vertices, e.latlng]);
     };
     const up = () => {
       if (modo !== "retangulo" || !inicio || !forma) return;
@@ -288,7 +463,8 @@ export default function MapaNotas() {
     const click = (e: Leaflet.LeafletMouseEvent) => {
       if (modo !== "poligono") return;
       vertices.push(e.latlng);
-      if (!forma) forma = L.polyline(vertices, { color: corSel, weight: 2, dashArray: "5 5" }).addTo(map);
+      if (!forma)
+        forma = L.polyline(vertices, { color: corSel, weight: 2, dashArray: "5 5" }).addTo(map);
       else (forma as Leaflet.Polyline).setLatLngs(vertices);
     };
     const dbl = () => {
@@ -328,7 +504,15 @@ export default function MapaNotas() {
     map.fitBounds(L.latLngBounds(paradas.map((p) => [p.lat, p.lng] as [number, number])).pad(0.08));
   };
 
-  const BotaoModo = ({ m, icon: Icon, label }: { m: Modo; icon: typeof Pentagon; label: string }) => (
+  const BotaoModo = ({
+    m,
+    icon: Icon,
+    label,
+  }: {
+    m: Modo;
+    icon: typeof Pentagon;
+    label: string;
+  }) => (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
@@ -347,31 +531,75 @@ export default function MapaNotas() {
   );
 
   return (
-    <div className={cn("mapa-root relative isolate z-0 h-full w-full", modo !== "nenhum" && "modo-desenho")}>
+    <div
+      className={cn(
+        "mapa-root relative isolate z-0 h-full w-full",
+        (modo !== "nenhum" || desenho) && "modo-desenho",
+      )}
+    >
       <div ref={container} className="absolute inset-0" />
 
       <div className="mapa-controle-escuro absolute right-3 top-3 z-[500] flex flex-col gap-1 rounded-lg border p-1 shadow-panel">
-        <BotaoModo m="nenhum" icon={MousePointer2} label="Navegar (Ctrl/Shift + clique seleciona)" />
+        <BotaoModo
+          m="nenhum"
+          icon={MousePointer2}
+          label="Navegar (Ctrl/Shift + clique seleciona)"
+        />
         <BotaoModo m="retangulo" icon={SquareDashed} label="Selecionar por retângulo" />
-        <BotaoModo m="poligono" icon={Pentagon} label="Selecionar por polígono (duplo clique fecha)" />
+        <BotaoModo
+          m="poligono"
+          icon={Pentagon}
+          label="Selecionar por polígono (duplo clique fecha)"
+        />
         <div className="mx-1 my-0.5 h-px bg-border" />
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button size="icon" variant={agrupar ? "secondary" : "ghost"} className="h-8 w-8" aria-label="Agrupar marcadores" aria-pressed={agrupar} onClick={() => setAgrupar((v) => !v)}>
+            <Button
+              size="icon"
+              variant={agrupar ? "secondary" : "ghost"}
+              className="h-8 w-8"
+              aria-label="Agrupar marcadores"
+              aria-pressed={agrupar}
+              onClick={() => setAgrupar((v) => !v)}
+            >
               <Layers className="h-4 w-4" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent side="left">{agrupar ? "Desagrupar marcadores" : "Agrupar marcadores"}</TooltipContent>
+          <TooltipContent side="left">
+            {agrupar ? "Desagrupar marcadores" : "Agrupar marcadores"}
+          </TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Ajustar à tela" onClick={ajustar}>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8"
+              aria-label="Ajustar à tela"
+              onClick={ajustar}
+            >
               <Maximize2 className="h-4 w-4" />
             </Button>
           </TooltipTrigger>
           <TooltipContent side="left">Ajustar à tela</TooltipContent>
         </Tooltip>
       </div>
+
+      {desenho && (
+        <div className="absolute left-1/2 top-3 z-[510] flex -translate-x-1/2 items-center gap-3 rounded-full bg-header px-4 py-1.5 text-xs font-medium text-header-foreground shadow-float">
+          {desenho.tipo === "circulo"
+            ? "Clique no centro e depois na borda do círculo"
+            : desenho.tipo === "poligono"
+              ? "Clique para marcar os vértices · duplo clique fecha a área"
+              : "Clique ao longo da via · duplo clique termina"}
+          <button
+            className="underline underline-offset-2"
+            onClick={() => useAppStore.getState().concluirDesenho(null)}
+          >
+            Cancelar (Esc)
+          </button>
+        </div>
+      )}
 
       {modo !== "nenhum" && (
         <div className="absolute left-1/2 top-3 z-[500] -translate-x-1/2 rounded-full bg-header px-4 py-1.5 text-xs font-medium text-header-foreground shadow-float">
@@ -412,7 +640,11 @@ function Legenda({ equipes }: { equipes: Equipe[] }) {
   ];
   return (
     <div className="mapa-controle-escuro absolute bottom-3 left-3 z-[500] max-w-[260px] rounded-lg border p-3 text-xs shadow-panel backdrop-blur">
-      <button className="mb-1.5 flex w-full items-center justify-between font-display text-[11px] font-semibold uppercase tracking-wider text-muted-foreground" onClick={() => setAberta(false)} aria-label="Recolher legenda">
+      <button
+        className="mb-1.5 flex w-full items-center justify-between font-display text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
+        onClick={() => setAberta(false)}
+        aria-label="Recolher legenda"
+      >
         Legenda <span aria-hidden>–</span>
       </button>
       <div className="grid grid-cols-2 gap-x-3 gap-y-1">
@@ -429,12 +661,17 @@ function Legenda({ equipes }: { equipes: Equipe[] }) {
           <div className="grid grid-cols-2 gap-x-3 gap-y-1">
             {equipes.map((e) => (
               <div key={e.id} className="flex min-w-0 items-center gap-1.5">
-                <span className="h-3 w-3 shrink-0 rounded-[3px]" style={{ background: corEquipe(e.cor) }} />
+                <span
+                  className="h-3 w-3 shrink-0 rounded-[3px]"
+                  style={{ background: corEquipe(e.cor) }}
+                />
                 <span className="truncate">{e.nome}</span>
               </div>
             ))}
           </div>
-          <div className="mt-1.5 text-[10.5px] text-muted-foreground">Borda = equipe · número = ordem de visita</div>
+          <div className="mt-1.5 text-[10.5px] text-muted-foreground">
+            Borda = equipe · número = ordem de visita
+          </div>
         </>
       )}
     </div>

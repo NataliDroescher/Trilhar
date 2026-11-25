@@ -14,11 +14,15 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import type { Configuracao, Equipe, Parada } from "@/lib/domain/types";
-import type { Dataset } from "@/lib/excel/buildDataset";
 import { parseNumero } from "@/lib/excel/normalize";
-import { provedorLinhaReta, type DistanciaFn } from "@/lib/routing/distance";
-import { calcularMetricas } from "@/lib/routing/metrics";
 import { OBJETIVOS, PERFIS, perfilPorId, programar } from "@/lib/scheduling";
+import { criarContexto, type Contexto } from "@/lib/scheduling/contexto";
+import { metricasDaRota } from "@/lib/scheduling/metricas";
+import { folgaPorSla } from "@/lib/travel/ajustes";
+import { dataLocal, montarViagem, obterMatriz } from "@/lib/travel/cliente";
+import { NOMES_PROVEDOR } from "@/lib/travel/tipos";
+import { matrizViagemFn } from "@/lib/travel/viagem.functions";
+import { useContextoMotor, useParadas } from "@/hooks/useRoteiro";
 import { useAppStore, type OpcaoRoteirizacao } from "@/store/useAppStore";
 import { EquipesEditor } from "./EquipesEditor";
 
@@ -37,6 +41,9 @@ export function AutoRoteirizarDialog({
   const setCfg = useAppStore((s) => s.setCfg);
   const aplicarComparacao = useAppStore((s) => s.aplicarComparacao);
   const setCarregando = useAppStore((s) => s.setCarregando);
+  const setMatrizViagem = useAppStore((s) => s.setMatrizViagem);
+  const paradas = useParadas();
+  const ctxExibicao = useContextoMotor();
   const [gerando, setGerando] = useState(false);
   const [resultados, setResultados] = useState<OpcaoRoteirizacao[] | null>(null);
   const ativas = equipes.filter((e) => e.ativa);
@@ -46,7 +53,7 @@ export function AutoRoteirizarDialog({
   const perfilId = perfilPorId(cfg.perfilId).id;
 
   const construirEntrada = () => {
-    const porId = new Map(dataset!.paradas.map((p) => [p.id, p]));
+    const porId = new Map(paradas.map((p) => [p.id, p]));
     const fixas: Record<string, Parada[]> = {};
     const idsFixos = new Set<string>();
     for (const e of ativas) {
@@ -60,7 +67,7 @@ export function AutoRoteirizarDialog({
     for (const [eq, ids] of Object.entries(rotas))
       if (!ativas.some((e) => e.id === eq))
         ids.filter((id) => travadas[id]).forEach((id) => idsFixos.add(id));
-    return { fixas, candidatas: dataset!.paradas.filter((p) => !idsFixos.has(p.id)) };
+    return { fixas, candidatas: paradas.filter((p) => !idsFixos.has(p.id)) };
   };
 
   const gerar = async (comparar = false) => {
@@ -74,14 +81,34 @@ export function AutoRoteirizarDialog({
     await new Promise((r) => setTimeout(r, 40));
     try {
       const { fixas, candidatas } = construirEntrada();
-      const dist = provedorLinhaReta(cfg.fatorCorrecao).distanciaKm;
+      // Tempo de viagem do dia: linha reta, ou matriz do provedor (cache do navegador → servidor).
+      const s = useAppStore.getState();
+      const provedor = cfg.provedorViagem ?? "linha_reta";
+      let matriz = null;
+      if (provedor !== "linha_reta") {
+        setCarregando(`Calculando distâncias reais · ${NOMES_PROVEDOR[provedor]}…`);
+        const pontos = [
+          ...ativas.map((e) => e.base),
+          ...candidatas,
+          ...Object.values(fixas).flat(),
+        ];
+        const md = await obterMatriz(pontos, provedor, cfg, (p) => matrizViagemFn({ data: p }));
+        setMatrizViagem(md);
+        if (md.aviso) toast.warning("Tempo de viagem", { description: md.aviso });
+        matriz = md.matriz;
+        setCarregando(comparar ? "Calculando todos os perfis…" : "Calculando a programação…");
+      } else setMatrizViagem(null);
+      const vd = montarViagem(matriz, cfg, s.ajustesViagem, dataLocal(s.programacao.data));
+      const folgaViagem = folgaPorSla(s.ajustesViagem.folgaSla, new Date());
       const executar = (id: string): OpcaoRoteirizacao & { tempoMs: number } => {
         const r = programar({
           paradas: candidatas,
           equipes: ativas,
           fixas,
           cfg: { ...cfg, perfilId: id },
-          dist,
+          dist: vd.dist,
+          viagem: vd.viagem,
+          folgaViagem,
         });
         return { rotas: r.rotas, naoAtendidas: r.naoAtendidas, criterio: id, tempoMs: r.tempoMs };
       };
@@ -176,9 +203,8 @@ export function AutoRoteirizarDialog({
                 opcao={r}
                 todas={resultados}
                 equipes={ativas}
-                dataset={dataset!}
-                cfg={cfg}
-                dist={provedorLinhaReta(cfg.fatorCorrecao).distanciaKm}
+                paradas={paradas}
+                ctx={ctxExibicao}
                 usar={usar}
               />
             ))}
@@ -263,27 +289,25 @@ function Resultado({
   opcao,
   todas,
   equipes,
-  dataset,
-  cfg,
-  dist,
+  paradas,
+  ctx,
   usar,
 }: {
   opcao: OpcaoRoteirizacao;
   todas: OpcaoRoteirizacao[];
   equipes: Equipe[];
-  dataset: Dataset;
-  cfg: Configuracao;
-  dist: DistanciaFn;
+  paradas: Parada[];
+  ctx: Contexto;
   usar: (o: OpcaoRoteirizacao) => void;
 }) {
-  const porId = useMemo(() => new Map(dataset.paradas.map((p) => [p.id, p])), [dataset]);
+  const porId = useMemo(() => new Map(paradas.map((p) => [p.id, p])), [paradas]);
   const resumo = useMemo(() => {
     const de = (o: OpcaoRoteirizacao) => {
       const linhas = equipes.map((e) => {
         const ps = (o.rotas[e.id] ?? []).map((id) => porId.get(id)).filter((p): p is Parada => !!p);
         return {
           e,
-          m: calcularMetricas(e, ps, cfg, dist),
+          m: metricasDaRota(e, ps, ctx),
           notas: ps.reduce((n, p) => n + p.notas.length, 0),
           p12: ps.reduce((n, p) => n + p.notas.filter((x) => x.prioridade <= 2).length, 0),
         };
@@ -301,7 +325,7 @@ function Resultado({
       };
     };
     return { este: de(opcao), outras: todas.map(de) };
-  }, [opcao, todas, equipes, porId, cfg, dist]);
+  }, [opcao, todas, equipes, porId, ctx]);
   const { este, outras } = resumo;
   const melhor = (ok: boolean) =>
     ok ? "rounded bg-emerald-400/20 px-1 text-emerald-700 dark:text-emerald-300" : "";

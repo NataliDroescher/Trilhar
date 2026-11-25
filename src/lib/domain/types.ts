@@ -79,20 +79,22 @@ export interface EquipeFonte {
   base: LatLng;
   jornadaHoras: number;
   /** Código da habilidade → nível 1..5. */
-  habilidades?: Record<string, number>;
+  habilidades?: Record<string, number> | undefined;
   /** "HH:MM"; se ausente usa o horário de início da configuração. */
-  inicioJornada?: string;
-  almoco?: Intervalo;
+  inicioJornada?: string | undefined;
+  almoco?: Intervalo | undefined;
   /** Minutos de hora extra permitidos (0 = não permite). */
-  horaExtraMaxMin?: number;
-  raioMaxKm?: number;
+  horaExtraMaxMin?: number | undefined;
+  raioMaxKm?: number | undefined;
   /** Estoque de materiais. Ausente = estoque não controlado (não restringe). */
-  estoque?: Record<string, number>;
-  maxServicos?: number;
-  kmMax?: number;
+  estoque?: Record<string, number> | undefined;
+  maxServicos?: number | undefined;
+  kmMax?: number | undefined;
 }
 
 export interface Equipe extends EquipeFonte {
+  /** Restrições editadas na tela: a planilha não as sobrescreve ao recarregar. */
+  restricoesManuais?: boolean | undefined;
   ativa: boolean;
   maxServicos: number;
   kmMax: number;
@@ -113,6 +115,8 @@ export interface Configuracao {
   multiplicadorNivel?: Record<number, number>;
   /** O que fazer com nota sensível ao clima quando não há previsão disponível. */
   climaSemPrevisao?: "permitir" | "bloquear";
+  /** Provedor de tempo de viagem: linha_reta | ors | osrm. */
+  provedorViagem?: "linha_reta" | "ors" | "osrm";
 }
 
 export const CONFIG_PADRAO: Configuracao = {

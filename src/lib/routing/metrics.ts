@@ -7,6 +7,10 @@ export interface Trecho {
   deslocamentoMin: number;
   chegadaMin: number; // minutos desde 00:00
   saidaMin: number;
+  /** Início do serviço, quando há espera (janela/dependência). */
+  inicioServicoMin?: number | undefined;
+  /** Ajustes aplicados ao deslocamento (pico, lentidão, desvio, zona de risco, folga de SLA). */
+  ajustes?: string[] | undefined;
 }
 
 export interface MetricasRota {
@@ -21,6 +25,9 @@ export interface MetricasRota {
   fimMin: number;
   trechos: Trecho[];
   violacoes: { servicos: boolean; km: boolean; jornada: boolean };
+  /** Demais restrições violadas (janela, acesso, clima, almoço…), em texto. */
+  alertas?: string[] | undefined;
+  horaExtraMin?: number | undefined;
 }
 
 export function horaParaMin(hora: string): number {
@@ -63,7 +70,13 @@ export function calcularMetricas(
     const chegada = relogio;
     relogio += p.tempoMin;
     servico += p.tempoMin;
-    trechos.push({ idEquipamento: p.id, distanciaKm: d, deslocamentoMin: t, chegadaMin: chegada, saidaMin: relogio });
+    trechos.push({
+      idEquipamento: p.id,
+      distanciaKm: d,
+      deslocamentoMin: t,
+      chegadaMin: chegada,
+      saidaMin: relogio,
+    });
     atual = p;
   }
   let retornoKm = 0;

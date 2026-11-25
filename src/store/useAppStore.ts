@@ -11,7 +11,10 @@ import {
   type Rotas,
 } from "@/lib/domain/types";
 import { amanhaIso } from "@/lib/domain/format";
-import { provedorLinhaReta } from "@/lib/routing/distance";
+import type { RequisitosServico } from "@/lib/scheduling/modelo";
+import { AJUSTES_VAZIOS, type AjustesViagem } from "@/lib/travel/ajustes";
+import { dataLocal, montarViagem, type MatrizDoDia } from "@/lib/travel/cliente";
+import type { Area } from "@/lib/travel/geometria";
 import { otimizarOrdem } from "@/lib/routing/optimize";
 import { atribuirManual } from "@/lib/routing/manual";
 
@@ -35,6 +38,12 @@ export interface Programacao {
 
 /** Id do perfil de programação (ver src/lib/scheduling/perfis.ts). */
 export type CriterioRoteirizacao = string;
+
+export interface AlvoDesenho {
+  tipo: Area["tipo"];
+  lista: "multiplicadores" | "bloqueios" | "zonasRisco";
+  id: string;
+}
 export interface OpcaoRoteirizacao {
   rotas: Rotas;
   naoAtendidas: NaoAtendida[];
@@ -61,6 +70,23 @@ interface Estado {
   foco: { id: string; n: number } | null;
   impressao: string | null;
   abaLateral: "notas" | "roteiros";
+
+  /** Cadastros do planejador (guardados no navegador até haver banco). */
+  ajustesViagem: AjustesViagem;
+  /** Requisitos por tipo de serviço (chave normalizada) — sobrescrevem a planilha. */
+  requisitosTipo: Record<string, RequisitosServico>;
+  /** Matriz de viagem do último cálculo (não persistida; o cache de pares é persistido à parte). */
+  matrizViagem: MatrizDoDia | null;
+  cadastrosAberto: string | null;
+  /** Área sendo desenhada no mapa e o item de ajuste que vai recebê-la. */
+  desenhoArea: AlvoDesenho | null;
+
+  setAjustesViagem: (patch: Partial<AjustesViagem>) => void;
+  setRequisitoTipo: (chave: string, req: RequisitosServico | null) => void;
+  setMatrizViagem: (m: MatrizDoDia | null) => void;
+  abrirCadastros: (aba: string | null) => void;
+  iniciarDesenho: (alvo: AlvoDesenho) => void;
+  concluirDesenho: (area: Area | null) => void;
 
   setCarregando: (msg: string | null) => void;
   setDados: (dataset: Dataset, diagnostico: Diagnostico, fonte: FonteDados) => void;
@@ -135,9 +161,12 @@ function mesclarEquipes(atuais: Equipe[], fonte: EquipeFonte[]): Equipe[] {
     if (i >= 0) {
       const atual = lista[i]!;
       if (!atual.manual) {
-        const limpa = { ...atual };
-        for (const k of ATRIBUTOS_PLANILHA) delete limpa[k];
-        lista[i] = { ...limpa, nome: f.nome, base: f.base, ...atributosDaFonte(f) };
+        if (atual.restricoesManuais) lista[i] = { ...atual, nome: f.nome, base: f.base };
+        else {
+          const limpa = { ...atual };
+          for (const k of ATRIBUTOS_PLANILHA) delete limpa[k];
+          lista[i] = { ...limpa, nome: f.nome, base: f.base, ...atributosDaFonte(f) };
+        }
       }
     } else {
       lista.push({
@@ -156,6 +185,16 @@ function mesclarEquipes(atuais: Equipe[], fonte: EquipeFonte[]): Equipe[] {
 
 function mapaParadas(dataset: Dataset | null): Map<string, Parada> {
   return new Map((dataset?.paradas ?? []).map((p) => [p.id, p]));
+}
+
+/** Distância do dia: matriz carregada (se houver) com os ajustes do planejador. */
+function distAtual(s: Pick<Estado, "matrizViagem" | "cfg" | "ajustesViagem" | "programacao">) {
+  return montarViagem(
+    s.matrizViagem?.matriz ?? null,
+    s.cfg,
+    s.ajustesViagem,
+    dataLocal(s.programacao.data),
+  ).dist;
 }
 
 function semIds(rotas: Rotas, ids: Set<string>): Rotas {
@@ -185,6 +224,37 @@ export const useAppStore = create<Estado>()(
       foco: null,
       impressao: null,
       abaLateral: "notas",
+      ajustesViagem: AJUSTES_VAZIOS,
+      requisitosTipo: {},
+      matrizViagem: null,
+      cadastrosAberto: null,
+      desenhoArea: null,
+
+      setAjustesViagem: (patch) =>
+        set((s) => ({ ajustesViagem: { ...s.ajustesViagem, ...patch } })),
+      setRequisitoTipo: (chave, req) =>
+        set((s) => {
+          const requisitosTipo = { ...s.requisitosTipo };
+          if (req) requisitosTipo[chave] = req;
+          else delete requisitosTipo[chave];
+          return { requisitosTipo };
+        }),
+      setMatrizViagem: (matrizViagem) => set({ matrizViagem }),
+      abrirCadastros: (cadastrosAberto) => set({ cadastrosAberto }),
+      iniciarDesenho: (alvo) => set({ desenhoArea: alvo, cadastrosAberto: null }),
+      concluirDesenho: (area) =>
+        set((s) => {
+          const alvo = s.desenhoArea;
+          if (!alvo || !area) return { desenhoArea: null, cadastrosAberto: "deslocamento" };
+          const lista = (s.ajustesViagem[alvo.lista] as { id: string; area: Area | null }[]).map(
+            (x) => (x.id === alvo.id ? { ...x, area } : x),
+          );
+          return {
+            desenhoArea: null,
+            cadastrosAberto: "deslocamento",
+            ajustesViagem: { ...s.ajustesViagem, [alvo.lista]: lista },
+          };
+        }),
 
       setCarregando: (carregando) => set({ carregando }),
       setDados: (dataset, diagnostico, fonte) =>
@@ -230,7 +300,7 @@ export const useAppStore = create<Estado>()(
         const s = get();
         const equipe = s.equipes.find((e) => e.id === equipeId);
         if (!equipe) return;
-        const dist = provedorLinhaReta(s.cfg.fatorCorrecao).distanciaKm;
+        const dist = distAtual(s);
         const rotas = atribuirManual(s.rotas, ids, equipe, mapaParadas(s.dataset), s.cfg, dist);
         const conjunto = new Set(ids);
         const travadas = { ...s.travadas };
@@ -254,7 +324,7 @@ export const useAppStore = create<Estado>()(
         const equipe = s.equipes.find((e) => e.id === equipeId);
         if (!equipe) return;
         const paradas = mapaParadas(s.dataset);
-        const dist = provedorLinhaReta(s.cfg.fatorCorrecao).distanciaKm;
+        const dist = distAtual(s);
         const lista = (s.rotas[equipeId] ?? [])
           .map((id) => paradas.get(id))
           .filter((p): p is Parada => !!p);
@@ -392,7 +462,12 @@ export const useAppStore = create<Estado>()(
       },
       merge: (persistido, atual) => {
         const p = (persistido ?? {}) as Partial<Estado>;
-        return { ...atual, ...p, cfg: { ...CONFIG_PADRAO, ...(p.cfg ?? {}) } };
+        return {
+          ...atual,
+          ...p,
+          cfg: { ...CONFIG_PADRAO, ...(p.cfg ?? {}) },
+          ajustesViagem: { ...AJUSTES_VAZIOS, ...(p.ajustesViagem ?? {}) },
+        };
       },
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
@@ -406,6 +481,8 @@ export const useAppStore = create<Estado>()(
         cfg: s.cfg,
         programacao: s.programacao,
         filtros: s.filtros,
+        ajustesViagem: s.ajustesViagem,
+        requisitosTipo: s.requisitosTipo,
       }),
     },
   ),

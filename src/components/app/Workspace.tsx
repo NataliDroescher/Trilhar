@@ -11,6 +11,7 @@ import { PainelNotas } from "./PainelNotas";
 import { PainelRoteiros } from "./PainelRoteiros";
 import { DiagnosticoDialog } from "./DiagnosticoDialog";
 import { ImpressaoRoteiro } from "./ImpressaoRoteiro";
+import { CadastrosDialog } from "./cadastros/CadastrosDialog";
 import { InputArquivos, type InputArquivosHandle } from "./InputArquivos";
 
 const MapaNotas = lazy(() => import("./MapaNotas"));
@@ -34,21 +35,35 @@ export function Workspace() {
         <div className="flex min-h-0 flex-1 flex-col-reverse md:flex-row">
           <aside className="flex h-[45vh] w-full shrink-0 flex-col border-t bg-card md:h-auto md:w-[400px] md:border-r md:border-t-0">
             {dataset ? (
-              <Tabs value={aba} onValueChange={(v) => setAba(v as typeof aba)} className="flex min-h-0 flex-1 flex-col gap-0">
+              <Tabs
+                value={aba}
+                onValueChange={(v) => setAba(v as typeof aba)}
+                className="flex min-h-0 flex-1 flex-col gap-0"
+              >
                 <div className="border-b px-4 pt-3">
                   <TabsList className="grid w-full grid-cols-2">
                     <TabsTrigger value="notas">Notas</TabsTrigger>
                     <TabsTrigger value="roteiros">
                       Roteiros por equipe
-                      {nRoteirizadas > 0 && <span className="tabular ml-1.5 rounded bg-primary px-1 text-[10px] text-primary-foreground">{nRoteirizadas}</span>}
+                      {nRoteirizadas > 0 && (
+                        <span className="tabular ml-1.5 rounded bg-primary px-1 text-[10px] text-primary-foreground">
+                          {nRoteirizadas}
+                        </span>
+                      )}
                     </TabsTrigger>
                   </TabsList>
                   <div className="h-3" />
                 </div>
-                <TabsContent value="notas" className="mt-0 min-h-0 flex-1 data-[state=inactive]:hidden">
+                <TabsContent
+                  value="notas"
+                  className="mt-0 min-h-0 flex-1 data-[state=inactive]:hidden"
+                >
                   <PainelNotas />
                 </TabsContent>
-                <TabsContent value="roteiros" className="mt-0 min-h-0 flex-1 data-[state=inactive]:hidden">
+                <TabsContent
+                  value="roteiros"
+                  className="mt-0 min-h-0 flex-1 data-[state=inactive]:hidden"
+                >
                   <PainelRoteiros />
                 </TabsContent>
               </Tabs>
@@ -73,6 +88,7 @@ export function Workspace() {
         </div>
         <DiagnosticoDialog />
         <ImpressaoRoteiro />
+        <CadastrosDialog />
       </div>
     </TooltipProvider>
   );
@@ -81,7 +97,9 @@ export function Workspace() {
 function PainelVazio() {
   return (
     <div className="flex flex-1 flex-col justify-center gap-3 px-6 text-sm text-muted-foreground">
-      <div className="font-display text-base font-semibold text-foreground">Planilhas esperadas na pasta</div>
+      <div className="font-display text-base font-semibold text-foreground">
+        Planilhas esperadas na pasta
+      </div>
       <ul className="space-y-1.5">
         {ARQUIVOS_ESPERADOS.map((a) => (
           <li key={a.tipo} className="flex items-center gap-2">
@@ -91,7 +109,10 @@ function PainelVazio() {
           </li>
         ))}
       </ul>
-      <p className="text-xs leading-relaxed">Os nomes são reconhecidos sem diferenciar maiúsculas e acentos. Nada é enviado ao servidor: a leitura acontece no seu navegador.</p>
+      <p className="text-xs leading-relaxed">
+        Os nomes são reconhecidos sem diferenciar maiúsculas e acentos. Nada é enviado ao servidor:
+        a leitura acontece no seu navegador.
+      </p>
     </div>
   );
 }
@@ -102,10 +123,15 @@ function BoasVindas() {
   return (
     <div className="absolute inset-0 z-[550] grid place-items-center bg-background/55 p-4 backdrop-blur-[3px]">
       <div className="w-full max-w-md rounded-2xl border bg-card p-6 shadow-float">
-        <div className="mb-1 text-xs font-semibold uppercase tracking-[0.14em] text-primary">Programação do dia seguinte</div>
-        <h1 className="font-display text-2xl font-bold leading-tight">Carregue as planilhas e roteirize as notas por equipe</h1>
+        <div className="mb-1 text-xs font-semibold uppercase tracking-[0.14em] text-primary">
+          Programação do dia seguinte
+        </div>
+        <h1 className="font-display text-2xl font-bold leading-tight">
+          Carregue as planilhas e roteirize as notas por equipe
+        </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Selecione a pasta com equipamentos, notas, prioridades, tempos e equipes. O mapa mostra os pendentes e você distribui com um clique.
+          Selecione a pasta com equipamentos, notas, prioridades, tempos e equipes. O mapa mostra os
+          pendentes e você distribui com um clique.
         </p>
         <div className="mt-5 grid gap-2">
           <Button size="lg" onClick={() => abrirPasta(() => inputs.current?.abrirPasta())}>
@@ -121,7 +147,10 @@ function BoasVindas() {
               </a>
             </Button>
           </div>
-          <button className="mt-1 text-xs text-muted-foreground underline-offset-4 hover:underline" onClick={() => inputs.current?.abrirArquivos()}>
+          <button
+            className="mt-1 text-xs text-muted-foreground underline-offset-4 hover:underline"
+            onClick={() => inputs.current?.abrirArquivos()}
+          >
             ou selecione os arquivos .xlsx individualmente
           </button>
         </div>

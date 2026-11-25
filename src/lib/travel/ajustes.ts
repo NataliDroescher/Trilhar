@@ -38,9 +38,9 @@ export interface BloqueioViagem {
   inicio: string;
   fim: string;
   /** Lentidão: multiplicador do tempo do trajeto que cruza a área. */
-  fator?: number;
+  fator?: number | undefined;
   /** Bloqueio: minutos extras para contornar quando o trajeto só atravessa a área. */
-  desvioMin?: number;
+  desvioMin?: number | undefined;
 }
 
 export interface ZonaRisco {
@@ -50,8 +50,8 @@ export interface ZonaRisco {
   area: Area;
   penalidadeMin: number;
   /** Faixa do dia em que a penalidade vale ("HH:MM"); vazio = dia todo. */
-  inicio?: string;
-  fim?: string;
+  inicio?: string | undefined;
+  fim?: string | undefined;
 }
 
 export interface FolgaSla {
@@ -96,7 +96,11 @@ function instante(dataPlano: Date, partidaMin: number): number {
  * Envolve uma função de viagem-base com os ajustes do planejador.
  * `dataPlano` = 00:00 do dia programado (os minutos da simulação contam a partir dela).
  */
-export function aplicarAjustes(base: ViagemFn, ajustes: AjustesViagem, dataPlano: Date): (a: LatLng, b: LatLng, partidaMin: number) => ViagemAjustada {
+export function aplicarAjustes(
+  base: ViagemFn,
+  ajustes: AjustesViagem,
+  dataPlano: Date,
+): (a: LatLng, b: LatLng, partidaMin: number) => ViagemAjustada {
   const multiplicadores = ajustes.multiplicadores.filter((m) => m.ativo && m.fator > 0);
   const bloqueios = ajustes.bloqueios.filter((b) => b.ativo);
   const zonas = ajustes.zonasRisco.filter((z) => z.ativo && z.penalidadeMin > 0);
