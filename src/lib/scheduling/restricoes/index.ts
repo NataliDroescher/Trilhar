@@ -48,7 +48,11 @@ export const MOTIVO_POR_CODIGO: Record<CodigoRestricao, MotivoNaoAtendida> = {
 };
 
 /** Violações estáticas visita × equipe (não dependem da ordem). */
-export function verificarCompatibilidade(visita: Parada, recurso: Recurso, ctx: Contexto): Violacao[] {
+export function verificarCompatibilidade(
+  visita: Parada,
+  recurso: Recurso,
+  ctx: Contexto,
+): Violacao[] {
   const r: Violacao[] = [];
   for (const c of RESTRICOES) {
     const v = c.compatibilidade?.(visita, recurso, ctx);

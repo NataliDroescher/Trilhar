@@ -19,13 +19,29 @@ import type { RotaSimulada } from "./simulacao";
 export type Custos = Record<CodigoObjetivo, number>;
 
 export const OBJETIVOS: { codigo: CodigoObjetivo; nome: string; descricao: string }[] = [
-  { codigo: "naoAtendidas", nome: "Atender o máximo", descricao: "Penaliza notas sem atribuição, mais ainda as prioritárias" },
+  {
+    codigo: "naoAtendidas",
+    nome: "Atender o máximo",
+    descricao: "Penaliza notas sem atribuição, mais ainda as prioritárias",
+  },
   { codigo: "prioridade", nome: "Prioridade", descricao: "Notas mais urgentes mais cedo no dia" },
   { codigo: "deslocamento", nome: "Menor deslocamento", descricao: "Menos km rodados" },
   { codigo: "horaExtra", nome: "Menos hora extra", descricao: "Evita passar da jornada normal" },
-  { codigo: "equilibrio", nome: "Equilíbrio de carga", descricao: "Distribui o trabalho por igual entre as equipes" },
-  { codigo: "preferenciaHorario", nome: "Horário do cliente", descricao: "Respeita o horário preferido quando possível" },
-  { codigo: "superqualificacao", nome: "Evitar superqualificação", descricao: "Não usar equipe muito qualificada em serviço simples" },
+  {
+    codigo: "equilibrio",
+    nome: "Equilíbrio de carga",
+    descricao: "Distribui o trabalho por igual entre as equipes",
+  },
+  {
+    codigo: "preferenciaHorario",
+    nome: "Horário do cliente",
+    descricao: "Respeita o horário preferido quando possível",
+  },
+  {
+    codigo: "superqualificacao",
+    nome: "Evitar superqualificação",
+    descricao: "Não usar equipe muito qualificada em serviço simples",
+  },
 ];
 
 /** Urgência por prioridade (1 = mais urgente). Peso por hora de atraso no dia. */

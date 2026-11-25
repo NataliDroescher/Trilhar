@@ -28,9 +28,17 @@ export function diagnosticarNaoAtendida(estado: EstadoSolucao, v: Parada): NaoAt
       }
       violacao = menor?.find((x) => x.visitaId === v.id) ?? menor?.[0];
     }
-    if (!violacao) violacao = { codigo: "DEPENDENCIA", mensagem: `${r.equipe.nome}: dependência entre notas impede o horário` };
+    if (!violacao)
+      violacao = {
+        codigo: "DEPENDENCIA",
+        mensagem: `${r.equipe.nome}: dependência entre notas impede o horário`,
+      };
     contagem.set(violacao.codigo, (contagem.get(violacao.codigo) ?? 0) + 1);
-    detalhes.push(violacao.mensagem.startsWith(r.equipe.nome) ? violacao.mensagem : `${r.equipe.nome}: ${violacao.mensagem}`);
+    detalhes.push(
+      violacao.mensagem.startsWith(r.equipe.nome)
+        ? violacao.mensagem
+        : `${r.equipe.nome}: ${violacao.mensagem}`,
+    );
   }
   let principal: CodigoRestricao = "SEM_EQUIPE";
   let max = 0;

@@ -30,7 +30,9 @@ export const esquemaPerfil = z.object({
   criterioLegado: z.enum(["prioridade", "menor_roteiro"]).optional(),
   /** ponderado = soma dos custos × peso; lexicografico = compara objetivo a objetivo na ordem da lista. */
   modo: z.enum(["ponderado", "lexicografico"]),
-  objetivos: z.array(z.object({ codigo: z.enum(CODIGOS_OBJETIVO), peso: z.number().min(0).max(1000) })),
+  objetivos: z.array(
+    z.object({ codigo: z.enum(CODIGOS_OBJETIVO), peso: z.number().min(0).max(1000) }),
+  ),
 });
 
 export type Perfil = z.infer<typeof esquemaPerfil>;
@@ -39,7 +41,8 @@ export const PERFIS: Perfil[] = [
   {
     id: "prioridade",
     nome: "Por prioridade",
-    descricao: "Prioridades altas entram primeiro; datas mais antigas desempatam. Equivale a prioridade peso 2 e deslocamento peso 1.",
+    descricao:
+      "Prioridades altas entram primeiro; datas mais antigas desempatam. Equivale a prioridade peso 2 e deslocamento peso 1.",
     estrategia: "legado",
     criterioLegado: "prioridade",
     modo: "ponderado",
@@ -52,7 +55,8 @@ export const PERFIS: Perfil[] = [
   {
     id: "menor_roteiro",
     nome: "Por menor roteiro",
-    descricao: "Agrupa por proximidade e reduz o trajeto; prioridade desempata. Equivale a deslocamento peso 2 e prioridade peso 1.",
+    descricao:
+      "Agrupa por proximidade e reduz o trajeto; prioridade desempata. Equivale a deslocamento peso 2 e prioridade peso 1.",
     estrategia: "legado",
     criterioLegado: "menor_roteiro",
     modo: "ponderado",
@@ -65,7 +69,8 @@ export const PERFIS: Perfil[] = [
   {
     id: "otimizado",
     nome: "Otimizado (pesos)",
-    descricao: "Novo motor: inserção por arrependimento + busca local, com todos os objetivos e pesos ajustáveis.",
+    descricao:
+      "Novo motor: inserção por arrependimento + busca local, com todos os objetivos e pesos ajustáveis.",
     estrategia: "otimizador",
     modo: "ponderado",
     objetivos: [

@@ -11,10 +11,18 @@ export const restricaoMaterial: RestricaoDura = {
   compatibilidade(visita, recurso) {
     const estoque = recurso.estoque;
     if (!estoque) return null;
-    const faltando = (visita.requisitos?.materiais ?? []).filter((m) => (estoque[m.codigo] ?? 0) < m.quantidade);
+    const faltando = (visita.requisitos?.materiais ?? []).filter(
+      (m) => (estoque[m.codigo] ?? 0) < m.quantidade,
+    );
     if (!faltando.length) return null;
-    const lista = faltando.map((m) => `${m.quantidade}× ${m.codigo} (tem ${estoque[m.codigo] ?? 0})`).join(", ");
-    return { codigo: "MATERIAL", visitaId: visita.id, mensagem: `${recurso.equipe.nome}: sem ${lista}` };
+    const lista = faltando
+      .map((m) => `${m.quantidade}× ${m.codigo} (tem ${estoque[m.codigo] ?? 0})`)
+      .join(", ");
+    return {
+      codigo: "MATERIAL",
+      visitaId: visita.id,
+      mensagem: `${recurso.equipe.nome}: sem ${lista}`,
+    };
   },
   rota(rota) {
     const estoque = rota.recurso.estoque;

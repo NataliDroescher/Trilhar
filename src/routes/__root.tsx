@@ -83,9 +83,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Roteirizador de Notas" },
-      { name: "description", content: "Programação e roteirização de notas de serviço para equipes de campo." },
+      {
+        name: "description",
+        content: "Programação e roteirização de notas de serviço para equipes de campo.",
+      },
       { property: "og:title", content: "Roteirizador de Notas" },
-      { property: "og:description", content: "Programação e roteirização de notas de serviço para equipes de campo." },
+      {
+        property: "og:description",
+        content: "Programação e roteirização de notas de serviço para equipes de campo.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

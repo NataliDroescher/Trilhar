@@ -6,7 +6,11 @@ import { minParaHoraSafe } from "@/lib/domain/format";
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 function nomeAba(nome: string, usados: Set<string>): string {
-  let base = nome.replace(/[[\]:*?/\\]/g, " ").trim().slice(0, 28) || "Equipe";
+  const base =
+    nome
+      .replace(/[[\]:*?/\\]/g, " ")
+      .trim()
+      .slice(0, 28) || "Equipe";
   let n = base;
   let i = 2;
   while (usados.has(n.toLowerCase())) n = `${base.slice(0, 25)} (${i++})`;
@@ -89,10 +93,29 @@ export function exportarExcel(opts: {
     const ws = XLSX.utils.json_to_sheet(linhas);
     XLSX.utils.sheet_add_aoa(
       ws,
-      [[], ["KM total", r1(r.metricas.kmTotal)], ["Tempo total (min)", Math.round(r.metricas.tempoTotalMin)], ["Término previsto", minParaHoraSafe(r.metricas.fimMin)]],
+      [
+        [],
+        ["KM total", r1(r.metricas.kmTotal)],
+        ["Tempo total (min)", Math.round(r.metricas.tempoTotalMin)],
+        ["Término previsto", minParaHoraSafe(r.metricas.fimMin)],
+      ],
       { origin: -1 },
     );
-    ws["!cols"] = [{ wch: 6 }, { wch: 14 }, { wch: 22 }, { wch: 46 }, { wch: 10 }, { wch: 24 }, { wch: 10 }, { wch: 10 }, { wch: 9 }, { wch: 10 }, { wch: 10 }, { wch: 11 }, { wch: 11 }];
+    ws["!cols"] = [
+      { wch: 6 },
+      { wch: 14 },
+      { wch: 22 },
+      { wch: 46 },
+      { wch: 10 },
+      { wch: 24 },
+      { wch: 10 },
+      { wch: 10 },
+      { wch: 9 },
+      { wch: 10 },
+      { wch: 10 },
+      { wch: 11 },
+      { wch: 11 },
+    ];
     XLSX.utils.book_append_sheet(wb, ws, nomeAba(r.equipe.nome, usados));
   }
 
@@ -105,11 +128,14 @@ export function exportarExcel(opts: {
       Prioridade: p?.prioridade ?? "",
       Tempo_Solucao_Min: p?.tempoMin ?? "",
       Motivo: n.motivo,
+      Detalhes: n.detalhes?.join(" | ") ?? "",
     };
   });
   XLSX.utils.book_append_sheet(
     wb,
-    na.length ? XLSX.utils.json_to_sheet(na) : XLSX.utils.aoa_to_sheet([["Nenhuma nota ficou sem atendimento."]]),
+    na.length
+      ? XLSX.utils.json_to_sheet(na)
+      : XLSX.utils.aoa_to_sheet([["Nenhuma nota ficou sem atendimento."]]),
     nomeAba("Não atendidas", usados),
   );
 

@@ -39,7 +39,11 @@ export interface RequisitosServico {
   equipesNecessarias: number;
 }
 
-export const REQUISITOS_VAZIOS: RequisitosServico = { habilidades: [], materiais: [], equipesNecessarias: 1 };
+export const REQUISITOS_VAZIOS: RequisitosServico = {
+  habilidades: [],
+  materiais: [],
+  equipesNecessarias: 1,
+};
 
 /**
  * Janela de tempo. Por padrão limita o INÍCIO do serviço;

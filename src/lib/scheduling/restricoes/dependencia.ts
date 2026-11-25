@@ -7,7 +7,10 @@ import type { RotaSimulada } from "../simulacao";
  * `programaveis` = ids que o motor poderia programar; dependência fora desse conjunto
  * (ex.: nota já executada) é considerada cumprida.
  */
-export function verificarDependencias(rotas: RotaSimulada[], programaveis: ReadonlySet<string>): Violacao[] {
+export function verificarDependencias(
+  rotas: RotaSimulada[],
+  programaveis: ReadonlySet<string>,
+): Violacao[] {
   const fim = fimPorVisita(rotas);
   const violacoes: Violacao[] = [];
   for (const r of rotas) {
@@ -16,9 +19,17 @@ export function verificarDependencias(rotas: RotaSimulada[], programaveis: Reado
         if (!programaveis.has(dep)) continue;
         const f = fim.get(dep);
         if (f === undefined)
-          violacoes.push({ codigo: "DEPENDENCIA", visitaId: p.visita.id, mensagem: `Depende de ${dep}, que não foi programada` });
+          violacoes.push({
+            codigo: "DEPENDENCIA",
+            visitaId: p.visita.id,
+            mensagem: `Depende de ${dep}, que não foi programada`,
+          });
         else if (p.inicioMin < f - 1e-9)
-          violacoes.push({ codigo: "DEPENDENCIA", visitaId: p.visita.id, mensagem: `Começaria antes de ${dep} terminar` });
+          violacoes.push({
+            codigo: "DEPENDENCIA",
+            visitaId: p.visita.id,
+            mensagem: `Começaria antes de ${dep} terminar`,
+          });
       }
     }
   }
@@ -33,7 +44,8 @@ export function calcularLiberacao(rotas: RotaSimulada[]): Map<string, number> {
     for (const p of r.passos)
       for (const dep of p.visita.dependeDe ?? []) {
         const f = fim.get(dep);
-        if (f !== undefined) liberacao.set(p.visita.id, Math.max(liberacao.get(p.visita.id) ?? -Infinity, f));
+        if (f !== undefined)
+          liberacao.set(p.visita.id, Math.max(liberacao.get(p.visita.id) ?? -Infinity, f));
       }
   return liberacao;
 }

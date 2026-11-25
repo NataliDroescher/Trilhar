@@ -11,6 +11,10 @@ export const restricaoSincronismo: RestricaoDura = {
   compatibilidade(visita) {
     const n = visita.requisitos?.equipesNecessarias ?? 1;
     if (n <= 1) return null;
-    return { codigo: "SINCRONISMO", visitaId: visita.id, mensagem: `Exige ${n} equipes simultâneas (atribuição manual nesta versão)` };
+    return {
+      codigo: "SINCRONISMO",
+      visitaId: visita.id,
+      mensagem: `Exige ${n} equipes simultâneas (atribuição manual nesta versão)`,
+    };
   },
 };

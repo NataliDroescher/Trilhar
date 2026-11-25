@@ -18,7 +18,11 @@ export interface Recurso {
 }
 
 /** Previsão do tempo para um local entre dois horários (null = sem previsão). */
-export type ClimaFn = (local: LatLng, inicioMin: number, fimMin: number) => CondicaoClimatica[] | null;
+export type ClimaFn = (
+  local: LatLng,
+  inicioMin: number,
+  fimMin: number,
+) => CondicaoClimatica[] | null;
 
 export interface Contexto {
   cfg: Configuracao;
@@ -39,7 +43,15 @@ export function viagemPorVelocidade(dist: DistanciaFn, velocidadeKmh: number): V
   };
 }
 
-export function criarContexto(cfg: Configuracao, dist: DistanciaFn, extra: { viagem?: ViagemFn | undefined; clima?: ClimaFn | undefined; agora?: Date | undefined } = {}): Contexto {
+export function criarContexto(
+  cfg: Configuracao,
+  dist: DistanciaFn,
+  extra: {
+    viagem?: ViagemFn | undefined;
+    clima?: ClimaFn | undefined;
+    agora?: Date | undefined;
+  } = {},
+): Contexto {
   return {
     cfg,
     dist,

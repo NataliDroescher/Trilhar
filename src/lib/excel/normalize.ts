@@ -69,10 +69,75 @@ export function parseData(value: unknown): Date | null {
 /** Notas concluídas/executadas (aparecem na aba "Executadas"; canceladas ficam de fora). */
 export function statusExecutada(status: unknown): boolean {
   const s = normalizeKey(status);
-  return s.includes("conclu") || s.includes("execut") || s.includes("finaliz") || s.includes("encerrad") || s === "done";
+  return (
+    s.includes("conclu") ||
+    s.includes("execut") ||
+    s.includes("finaliz") ||
+    s.includes("encerrad") ||
+    s === "done"
+  );
 }
 
 export function statusPendente(status: unknown): boolean {
   const s = normalizeKey(status);
   return s.includes("pend") || s.includes("abert") || s === "open" || s === "emaberto";
+}
+
+/**
+ * Horário em minutos desde 00:00. Aceita "HH:MM", "HHhMM", "H", fração de dia do Excel
+ * (0,5 = 12:00) e Date (usa a hora local).
+ */
+export function parseHora(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (value instanceof Date)
+    return Number.isNaN(value.getTime()) ? null : value.getHours() * 60 + value.getMinutes();
+  if (typeof value === "number") {
+    if (value >= 0 && value < 1) return Math.round(value * 24 * 60);
+    if (value >= 1 && value <= 24 && Number.isInteger(value)) return value * 60;
+    return null;
+  }
+  const m = /^(\d{1,2})\s*(?:[:hH]\s*(\d{2})?)?\s*$/.exec(String(value).trim());
+  if (!m) return null;
+  const hh = Number(m[1]);
+  const mm = Number(m[2] ?? 0);
+  if (hh > 24 || mm > 59) return null;
+  return hh * 60 + mm;
+}
+
+/**
+ * Lista "CODIGO:valor; CODIGO2:valor" (separadores ; , | ou quebra de linha).
+ * Sem valor usa `padrao`. Códigos ficam em maiúsculas sem acentos.
+ */
+export function parseListaCodigoValor(
+  value: unknown,
+  padrao = 1,
+): { codigo: string; valor: number }[] {
+  if (value === null || value === undefined || value === "") return [];
+  const itens: { codigo: string; valor: number }[] = [];
+  for (const parte of String(value).split(/[;,|\n]+/)) {
+    const [cod, val] = parte.split(/[:=]/).map((x) => x.trim());
+    if (!cod) continue;
+    const codigo = cod.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, "_");
+    const n = val === undefined || val === "" ? padrao : parseNumero(val);
+    if (n !== null) itens.push({ codigo, valor: n });
+  }
+  return itens;
+}
+
+/** Lista de IDs separados por ; , | ou espaço. */
+export function parseListaIds(value: unknown): string[] {
+  if (value === null || value === undefined || value === "") return [];
+  return String(value)
+    .split(/[;,|\s]+/)
+    .map((x) => x.trim().toUpperCase())
+    .filter(Boolean);
+}
+
+export function parseSimNao(value: unknown): boolean | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value === "boolean") return value;
+  const s = normalizeKey(value);
+  if (["s", "sim", "y", "yes", "true", "1", "x", "verdadeiro"].includes(s)) return true;
+  if (["n", "nao", "no", "false", "0", "falso"].includes(s)) return false;
+  return null;
 }

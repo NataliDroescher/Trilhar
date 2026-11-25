@@ -7,6 +7,11 @@ export const restricaoServicos: RestricaoDura = {
   rota(rota) {
     const max = rota.recurso.equipe.maxServicos;
     if (rota.servicos <= max) return [];
-    return [{ codigo: "SERVICOS", mensagem: `${rota.recurso.equipe.nome}: ${rota.servicos} serviços (limite ${max})` }];
+    return [
+      {
+        codigo: "SERVICOS",
+        mensagem: `${rota.recurso.equipe.nome}: ${rota.servicos} serviços (limite ${max})`,
+      },
+    ];
   },
 };

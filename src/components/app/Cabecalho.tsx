@@ -1,3 +1,4 @@
+import { perfilPorId } from "@/lib/scheduling/perfis";
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -29,7 +30,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { exportarExcel } from "@/lib/export/exportExcel";
@@ -38,7 +45,7 @@ import { useParadasPorId, useRoteiros } from "@/hooks/useRoteiro";
 import { useTema } from "@/hooks/useTema";
 import { useAppStore } from "@/store/useAppStore";
 import { useAuthStore } from "@/store/useAuthStore";
-import { AutoRoteirizarDialog } from "./AutoRoteirizarDialogV2";
+import { AutoRoteirizarDialog } from "./AutoRoteirizarDialog";
 import { EquipesEditor } from "./EquipesEditor";
 import { AbrirDialog, SalvarDialog } from "./ProgramacoesDialogs";
 import { ConfigPopover } from "./ConfigPopover";
@@ -77,7 +84,14 @@ export function Cabecalho() {
       toast.error("Nenhum roteiro para exportar ainda");
       return;
     }
-    exportarExcel({ roteiros, naoAtendidas, paradas: porId, cfg, nomeProgramacao: programacao.nome, dataProgramacao: programacao.data });
+    exportarExcel({
+      roteiros,
+      naoAtendidas,
+      paradas: porId,
+      cfg,
+      nomeProgramacao: programacao.nome,
+      dataProgramacao: programacao.data,
+    });
   };
 
   const sair = async () => {
@@ -94,7 +108,9 @@ export function Cabecalho() {
           <Route className="h-[18px] w-[18px]" strokeWidth={2.5} />
         </div>
         <div className="leading-tight">
-          <div className="font-display text-[15px] font-bold tracking-tight">Roteirizador de Notas</div>
+          <div className="font-display text-[15px] font-bold tracking-tight">
+            Roteirizador de Notas
+          </div>
           <div className="text-[11px] text-header-muted">
             {fonte ? fonte.nome : "Nenhuma pasta carregada"}
             {programacao.id && ` · ${programacao.nome}`}
@@ -106,7 +122,8 @@ export function Cabecalho() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="headerOutline" size="sm">
-              <FolderSearch className="h-4 w-4" /> Dados <ChevronDown className="h-3.5 w-3.5 opacity-70" />
+              <FolderSearch className="h-4 w-4" /> Dados{" "}
+              <ChevronDown className="h-3.5 w-3.5 opacity-70" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-64">
@@ -127,21 +144,51 @@ export function Cabecalho() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <Button variant="header" size="sm" onClick={recarregar} disabled={!fonte} title="Recarregar dados">
-          <RefreshCw className="h-4 w-4" /> <span className="hidden 2xl:inline">Recarregar dados</span>
+        <Button
+          variant="header"
+          size="sm"
+          onClick={recarregar}
+          disabled={!fonte}
+          title="Recarregar dados"
+        >
+          <RefreshCw className="h-4 w-4" />{" "}
+          <span className="hidden 2xl:inline">Recarregar dados</span>
         </Button>
         {diagnostico && (
-          <Button variant="header" size="sm" onClick={() => setDiagAberto(true)} title="Diagnóstico de dados">
+          <Button
+            variant="header"
+            size="sm"
+            onClick={() => setDiagAberto(true)}
+            title="Diagnóstico de dados"
+          >
             <AlertTriangle className={avisos ? "h-4 w-4 text-signal" : "h-4 w-4"} />
             <span className="hidden 2xl:inline">Diagnóstico</span>
-            {avisos > 0 && <span className="tabular rounded bg-signal px-1 text-[10px] font-bold text-signal-foreground">{avisos}</span>}
+            {avisos > 0 && (
+              <span className="tabular rounded bg-signal px-1 text-[10px] font-bold text-signal-foreground">
+                {avisos}
+              </span>
+            )}
           </Button>
         )}
       </div>
 
       <div className="ml-auto flex flex-wrap items-center gap-1">
-        {criterioAtivo && <span className="hidden rounded-full bg-header-border px-2 py-1 text-[10px] font-semibold sm:inline">{criterioAtivo === "prioridade" ? "Por prioridade" : "Por menor roteiro"}</span>}
-        {opcaoAlternativa && <Button variant="header" size="sm" onClick={alternarComparacao} title="Alternar para a outra opção"><ArrowLeftRight className="h-4 w-4" /><span className="hidden xl:inline">Alternar opção</span></Button>}
+        {criterioAtivo && (
+          <span className="hidden rounded-full bg-header-border px-2 py-1 text-[10px] font-semibold sm:inline">
+            {perfilPorId(criterioAtivo).nome}
+          </span>
+        )}
+        {opcaoAlternativa && (
+          <Button
+            variant="header"
+            size="sm"
+            onClick={alternarComparacao}
+            title="Alternar para a outra opção"
+          >
+            <ArrowLeftRight className="h-4 w-4" />
+            <span className="hidden xl:inline">Alternar opção</span>
+          </Button>
+        )}
         <label className="hidden items-center gap-1.5 text-xs text-header-muted sm:flex">
           <span className="hidden 2xl:inline">Atendimento</span>
           <Input
@@ -159,17 +206,38 @@ export function Cabecalho() {
           <Route className="h-4 w-4" /> <span className="sm:hidden">Roteirizar</span>
           <span className="hidden sm:inline">Roteirizar automaticamente</span>
         </Button>
-        <Button variant="header" size="sm" onClick={exportar} disabled={!dataset} title="Exportar para Excel">
+        <Button
+          variant="header"
+          size="sm"
+          onClick={exportar}
+          disabled={!dataset}
+          title="Exportar para Excel"
+        >
           <Download className="h-4 w-4" /> <span className="hidden xl:inline">Exportar</span>
         </Button>
-        <Button variant="header" size="sm" onClick={exigirLogin(() => setSalvar(true))} title="Salvar programação">
+        <Button
+          variant="header"
+          size="sm"
+          onClick={exigirLogin(() => setSalvar(true))}
+          title="Salvar programação"
+        >
           <Save className="h-4 w-4" /> <span className="hidden xl:inline">Salvar</span>
         </Button>
-        <Button variant="header" size="sm" onClick={exigirLogin(() => setAbrir(true))} title="Abrir programação">
+        <Button
+          variant="header"
+          size="sm"
+          onClick={exigirLogin(() => setAbrir(true))}
+          title="Abrir programação"
+        >
           <FolderOpen className="h-4 w-4" /> <span className="hidden xl:inline">Abrir</span>
         </Button>
         <ConfigPopover />
-        <Button variant="header" size="icon" onClick={alternar} aria-label={escuro ? "Usar tema claro" : "Usar tema escuro"}>
+        <Button
+          variant="header"
+          size="icon"
+          onClick={alternar}
+          aria-label={escuro ? "Usar tema claro" : "Usar tema escuro"}
+        >
           {escuro ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </Button>
         {user ? (
@@ -182,7 +250,9 @@ export function Cabecalho() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel className="max-w-56 truncate text-xs font-normal text-muted-foreground">{user.email}</DropdownMenuLabel>
+              <DropdownMenuLabel className="max-w-56 truncate text-xs font-normal text-muted-foreground">
+                {user.email}
+              </DropdownMenuLabel>
               <DropdownMenuItem onClick={novaProgramacao}>
                 <FilePlus2 className="h-4 w-4" /> Nova programação
               </DropdownMenuItem>
@@ -207,7 +277,9 @@ export function Cabecalho() {
         <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col">
           <DialogHeader>
             <DialogTitle>Equipes</DialogTitle>
-            <DialogDescription>Marque quem trabalha amanhã, ajuste os limites ou cadastre equipes manualmente.</DialogDescription>
+            <DialogDescription>
+              Marque quem trabalha amanhã, ajuste os limites ou cadastre equipes manualmente.
+            </DialogDescription>
           </DialogHeader>
           <div className="-mx-6 min-h-0 flex-1 overflow-y-auto px-6 pb-1">
             <EquipesEditor />

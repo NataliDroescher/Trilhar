@@ -33,7 +33,8 @@ export interface Programacao {
   data: string;
 }
 
-export type CriterioRoteirizacao = "prioridade" | "menor_roteiro";
+/** Id do perfil de programação (ver src/lib/scheduling/perfis.ts). */
+export type CriterioRoteirizacao = string;
 export interface OpcaoRoteirizacao {
   rotas: Rotas;
   naoAtendidas: NaoAtendida[];
@@ -104,6 +105,23 @@ interface Estado {
 
 export const PADRAO_EQUIPE = { maxServicos: 10, kmMax: 120 };
 
+/** Atributos que vêm da planilha de equipes e alimentam as restrições do motor. */
+const ATRIBUTOS_PLANILHA = [
+  "habilidades",
+  "inicioJornada",
+  "almoco",
+  "horaExtraMaxMin",
+  "raioMaxKm",
+  "estoque",
+] as const;
+
+function atributosDaFonte(f: EquipeFonte): Partial<Equipe> {
+  const r: Partial<Equipe> = {};
+  for (const k of ATRIBUTOS_PLANILHA)
+    if (f[k] !== undefined) (r as Record<string, unknown>)[k] = f[k];
+  return r;
+}
+
 function proximaCor(equipes: Equipe[]): number {
   const usadas = new Set(equipes.map((e) => e.cor));
   for (let c = 1; c <= 8; c++) if (!usadas.has(c)) return c;
@@ -116,9 +134,21 @@ function mesclarEquipes(atuais: Equipe[], fonte: EquipeFonte[]): Equipe[] {
     const i = lista.findIndex((e) => e.id === f.id);
     if (i >= 0) {
       const atual = lista[i]!;
-      if (!atual.manual) lista[i] = { ...atual, nome: f.nome, base: f.base };
+      if (!atual.manual) {
+        const limpa = { ...atual };
+        for (const k of ATRIBUTOS_PLANILHA) delete limpa[k];
+        lista[i] = { ...limpa, nome: f.nome, base: f.base, ...atributosDaFonte(f) };
+      }
     } else {
-      lista.push({ ...f, ...PADRAO_EQUIPE, ativa: true, manual: false, cor: proximaCor(lista) });
+      lista.push({
+        ...f,
+        ...PADRAO_EQUIPE,
+        maxServicos: f.maxServicos ?? PADRAO_EQUIPE.maxServicos,
+        kmMax: f.kmMax ?? PADRAO_EQUIPE.kmMax,
+        ativa: true,
+        manual: false,
+        cor: proximaCor(lista),
+      });
     }
   }
   return lista;
@@ -172,7 +202,9 @@ export const useAppStore = create<Estado>()(
       setAbaLateral: (abaLateral) => set({ abaLateral }),
 
       adicionarEquipe: (e) =>
-        set((s) => ({ equipes: [...s.equipes, { ...e, cor: e.cor ?? proximaCor(s.equipes) } as Equipe] })),
+        set((s) => ({
+          equipes: [...s.equipes, { ...e, cor: e.cor ?? proximaCor(s.equipes) } as Equipe],
+        })),
       atualizarEquipe: (id, patch) =>
         set((s) => ({ equipes: s.equipes.map((e) => (e.id === id ? { ...e, ...patch } : e)) })),
       removerEquipe: (id) =>
@@ -186,7 +218,9 @@ export const useAppStore = create<Estado>()(
         }),
 
       alternarSelecao: (id) =>
-        set((s) => ({ selecao: s.selecao.includes(id) ? s.selecao.filter((x) => x !== id) : [...s.selecao, id] })),
+        set((s) => ({
+          selecao: s.selecao.includes(id) ? s.selecao.filter((x) => x !== id) : [...s.selecao, id],
+        })),
       definirSelecao: (ids) => set({ selecao: [...new Set(ids)] }),
       adicionarSelecao: (ids) => set((s) => ({ selecao: [...new Set([...s.selecao, ...ids])] })),
       limparSelecao: () => set({ selecao: [] }),
@@ -221,9 +255,16 @@ export const useAppStore = create<Estado>()(
         if (!equipe) return;
         const paradas = mapaParadas(s.dataset);
         const dist = provedorLinhaReta(s.cfg.fatorCorrecao).distanciaKm;
-        const lista = (s.rotas[equipeId] ?? []).map((id) => paradas.get(id)).filter((p): p is Parada => !!p);
+        const lista = (s.rotas[equipeId] ?? [])
+          .map((id) => paradas.get(id))
+          .filter((p): p is Parada => !!p);
         set({
-          rotas: { ...s.rotas, [equipeId]: otimizarOrdem(equipe.base, lista, dist, s.cfg.retornarBase).map((p) => p.id) },
+          rotas: {
+            ...s.rotas,
+            [equipeId]: otimizarOrdem(equipe.base, lista, dist, s.cfg.retornarBase).map(
+              (p) => p.id,
+            ),
+          },
         });
       },
       alternarTrava: (id) =>
@@ -257,34 +298,61 @@ export const useAppStore = create<Estado>()(
         }),
       limparRotas: (somenteNaoTravadas) =>
         set((s) => {
-          if (!somenteNaoTravadas) return { rotas: {}, travadas: {}, naoAtendidas: [], criterioAtivo: null, opcaoAlternativa: null };
+          if (!somenteNaoTravadas)
+            return {
+              rotas: {},
+              travadas: {},
+              naoAtendidas: [],
+              criterioAtivo: null,
+              opcaoAlternativa: null,
+            };
           const rotas: Rotas = {};
-          for (const [eq, ids] of Object.entries(s.rotas)) rotas[eq] = ids.filter((id) => s.travadas[id]);
+          for (const [eq, ids] of Object.entries(s.rotas))
+            rotas[eq] = ids.filter((id) => s.travadas[id]);
           return { rotas, naoAtendidas: [] };
         }),
 
       setFiltros: (patch) => set((s) => ({ filtros: { ...s.filtros, ...patch } })),
-      aplicarComparacao: (ativa, alternativa) => set((s) => {
-        const rotas: Rotas = {};
-        for (const [eq, ids] of Object.entries(s.rotas)) if (!(eq in ativa.rotas)) {
-          const fixas = ids.filter((id) => s.travadas[id]);
-          if (fixas.length) rotas[eq] = fixas;
-        }
-        Object.assign(rotas, ativa.rotas);
-        return { rotas, naoAtendidas: ativa.naoAtendidas, criterioAtivo: ativa.criterio, opcaoAlternativa: alternativa, abaLateral: "roteiros" };
-      }),
-      alternarComparacao: () => set((s) => {
-        if (!s.opcaoAlternativa || !s.criterioAtivo) return {};
-        const atual: OpcaoRoteirizacao = { rotas: s.rotas, naoAtendidas: s.naoAtendidas, criterio: s.criterioAtivo };
-        const prox = s.opcaoAlternativa;
-        const rotas: Rotas = {};
-        for (const [eq, ids] of Object.entries(s.rotas)) if (!(eq in prox.rotas)) {
-          const fixas = ids.filter((id) => s.travadas[id]);
-          if (fixas.length) rotas[eq] = fixas;
-        }
-        Object.assign(rotas, prox.rotas);
-        return { rotas, naoAtendidas: prox.naoAtendidas, criterioAtivo: prox.criterio, opcaoAlternativa: atual };
-      }),
+      aplicarComparacao: (ativa, alternativa) =>
+        set((s) => {
+          const rotas: Rotas = {};
+          for (const [eq, ids] of Object.entries(s.rotas))
+            if (!(eq in ativa.rotas)) {
+              const fixas = ids.filter((id) => s.travadas[id]);
+              if (fixas.length) rotas[eq] = fixas;
+            }
+          Object.assign(rotas, ativa.rotas);
+          return {
+            rotas,
+            naoAtendidas: ativa.naoAtendidas,
+            criterioAtivo: ativa.criterio,
+            opcaoAlternativa: alternativa,
+            abaLateral: "roteiros",
+          };
+        }),
+      alternarComparacao: () =>
+        set((s) => {
+          if (!s.opcaoAlternativa || !s.criterioAtivo) return {};
+          const atual: OpcaoRoteirizacao = {
+            rotas: s.rotas,
+            naoAtendidas: s.naoAtendidas,
+            criterio: s.criterioAtivo,
+          };
+          const prox = s.opcaoAlternativa;
+          const rotas: Rotas = {};
+          for (const [eq, ids] of Object.entries(s.rotas))
+            if (!(eq in prox.rotas)) {
+              const fixas = ids.filter((id) => s.travadas[id]);
+              if (fixas.length) rotas[eq] = fixas;
+            }
+          Object.assign(rotas, prox.rotas);
+          return {
+            rotas,
+            naoAtendidas: prox.naoAtendidas,
+            criterioAtivo: prox.criterio,
+            opcaoAlternativa: atual,
+          };
+        }),
       setCfg: (patch) => set((s) => ({ cfg: { ...s.cfg, ...patch } })),
       setProgramacao: (patch) => set((s) => ({ programacao: { ...s.programacao, ...patch } })),
       carregarProgramacao: (p) =>
@@ -315,7 +383,17 @@ export const useAppStore = create<Estado>()(
     }),
     {
       name: "roteirizador-notas:rascunho",
-      version: 1,
+      version: 2,
+      // v1 → v2: configuração ganhou perfil, pesos e política de clima.
+      migrate: (persistido, versao) => {
+        const s = (persistido ?? {}) as Partial<Estado>;
+        if (versao < 2) s.cfg = { ...CONFIG_PADRAO, ...(s.cfg ?? {}) };
+        return s as Estado;
+      },
+      merge: (persistido, atual) => {
+        const p = (persistido ?? {}) as Partial<Estado>;
+        return { ...atual, ...p, cfg: { ...CONFIG_PADRAO, ...(p.cfg ?? {}) } };
+      },
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
       partialize: (s) => ({
@@ -336,6 +414,7 @@ export const useAppStore = create<Estado>()(
 /** Mapa equipamento → equipe atribuída. */
 export function mapaAtribuicao(rotas: Rotas): Map<string, { equipeId: string; ordem: number }> {
   const m = new Map<string, { equipeId: string; ordem: number }>();
-  for (const [eq, ids] of Object.entries(rotas)) ids.forEach((id, i) => m.set(id, { equipeId: eq, ordem: i + 1 }));
+  for (const [eq, ids] of Object.entries(rotas))
+    ids.forEach((id, i) => m.set(id, { equipeId: eq, ordem: i + 1 }));
   return m;
 }

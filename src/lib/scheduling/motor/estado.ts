@@ -2,7 +2,12 @@ import type { Parada } from "@/lib/domain/types";
 import type { Contexto, Recurso } from "../contexto";
 import type { Violacao } from "../modelo";
 import { custosRota, custosSolucao, type Custos, type CustosRota } from "../objetivos";
-import { calcularLiberacao, verificarCompatibilidade, verificarDependencias, verificarRota } from "../restricoes";
+import {
+  calcularLiberacao,
+  verificarCompatibilidade,
+  verificarDependencias,
+  verificarRota,
+} from "../restricoes";
 import { simularRota, type RotaSimulada } from "../simulacao";
 
 export interface AvaliacaoRota {
@@ -59,7 +64,12 @@ export class EstadoSolucao {
   }
 
   avaliar(r: Recurso, visitas: Parada[]): AvaliacaoRota {
-    const sim = simularRota(r, visitas, this.ctx, this.temDependencias ? this.liberacao : undefined);
+    const sim = simularRota(
+      r,
+      visitas,
+      this.ctx,
+      this.temDependencias ? this.liberacao : undefined,
+    );
     return { visitas, sim, custos: custosRota(sim), violacoes: verificarRota(sim, this.ctx) };
   }
 
@@ -67,9 +77,13 @@ export class EstadoSolucao {
     return this.rotas.get(id)?.visitas ?? [];
   }
 
-  custos(substituir?: ReadonlyMap<string, AvaliacaoRota>, naoAtribuidas?: Iterable<Parada>): Custos {
+  custos(
+    substituir?: ReadonlyMap<string, AvaliacaoRota>,
+    naoAtribuidas?: Iterable<Parada>,
+  ): Custos {
     const lista: CustosRota[] = [];
-    for (const r of this.recursos) lista.push((substituir?.get(r.id) ?? this.rotas.get(r.id)!).custos);
+    for (const r of this.recursos)
+      lista.push((substituir?.get(r.id) ?? this.rotas.get(r.id)!).custos);
     return custosSolucao(lista, naoAtribuidas ?? this.naoAtribuidas.values());
   }
 
@@ -83,20 +97,37 @@ export class EstadoSolucao {
       if (mesmoMapa(antes, this.liberacao)) break;
       for (const r of this.recursos) this.rotas.set(r.id, this.avaliar(r, this.rota(r.id)));
     }
-    return verificarDependencias([...this.rotas.values()].map((a) => a.sim), this.programaveis);
+    return verificarDependencias(
+      [...this.rotas.values()].map((a) => a.sim),
+      this.programaveis,
+    );
   }
 
   /** Violações de todas as rotas (inclui dependências). */
   violacoes(): Violacao[] {
     const v: Violacao[] = [];
     for (const a of this.rotas.values()) v.push(...a.violacoes);
-    if (this.temDependencias) v.push(...verificarDependencias([...this.rotas.values()].map((a) => a.sim), this.programaveis));
+    if (this.temDependencias)
+      v.push(
+        ...verificarDependencias(
+          [...this.rotas.values()].map((a) => a.sim),
+          this.programaveis,
+        ),
+      );
     return v;
   }
 
   /** Copia rotas/liberação para desfazer um movimento rejeitado. */
-  instantaneo(): { rotas: Map<string, AvaliacaoRota>; liberacao: Map<string, number>; nao: Map<string, Parada> } {
-    return { rotas: new Map(this.rotas), liberacao: new Map(this.liberacao), nao: new Map(this.naoAtribuidas) };
+  instantaneo(): {
+    rotas: Map<string, AvaliacaoRota>;
+    liberacao: Map<string, number>;
+    nao: Map<string, Parada>;
+  } {
+    return {
+      rotas: new Map(this.rotas),
+      liberacao: new Map(this.liberacao),
+      nao: new Map(this.naoAtribuidas),
+    };
   }
 
   restaurar(s: ReturnType<EstadoSolucao["instantaneo"]>): void {
@@ -140,7 +171,8 @@ export function melhoresInsercoes(
       const a = estado.avaliar(r, cand);
       if (a.violacoes.length) continue;
       const c = custo(a, r);
-      if (!melhor || c < melhor.custo - 1e-12) melhor = { recurso: r, posicao: pos, avaliacao: a, custo: c };
+      if (!melhor || c < melhor.custo - 1e-12)
+        melhor = { recurso: r, posicao: pos, avaliacao: a, custo: c };
     }
     if (melhor) res.push(melhor);
   }

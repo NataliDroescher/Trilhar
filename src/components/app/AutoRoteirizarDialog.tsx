@@ -1,95 +1,343 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, Route } from "lucide-react";
+import { Loader2, RotateCcw, Route } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import type { Parada } from "@/lib/domain/types";
-import { provedorLinhaReta } from "@/lib/routing/distance";
-import { roteirizar } from "@/lib/routing/autoAssign";
-import { useAppStore } from "@/store/useAppStore";
+import type { Configuracao, Equipe, Parada } from "@/lib/domain/types";
+import type { Dataset } from "@/lib/excel/buildDataset";
+import { parseNumero } from "@/lib/excel/normalize";
+import { provedorLinhaReta, type DistanciaFn } from "@/lib/routing/distance";
+import { calcularMetricas } from "@/lib/routing/metrics";
+import { OBJETIVOS, PERFIS, perfilPorId, programar } from "@/lib/scheduling";
+import { useAppStore, type OpcaoRoteirizacao } from "@/store/useAppStore";
 import { EquipesEditor } from "./EquipesEditor";
 
-export function AutoRoteirizarDialog({ aberto, onOpenChange }: { aberto: boolean; onOpenChange: (v: boolean) => void }) {
+export function AutoRoteirizarDialog({
+  aberto,
+  onOpenChange,
+}: {
+  aberto: boolean;
+  onOpenChange: (v: boolean) => void;
+}) {
   const equipes = useAppStore((s) => s.equipes);
   const travadas = useAppStore((s) => s.travadas);
   const rotas = useAppStore((s) => s.rotas);
   const dataset = useAppStore((s) => s.dataset);
   const cfg = useAppStore((s) => s.cfg);
   const setCfg = useAppStore((s) => s.setCfg);
-  const aplicar = useAppStore((s) => s.aplicarRoteirizacao);
+  const aplicarComparacao = useAppStore((s) => s.aplicarComparacao);
   const setCarregando = useAppStore((s) => s.setCarregando);
   const [gerando, setGerando] = useState(false);
+  const [resultados, setResultados] = useState<OpcaoRoteirizacao[] | null>(null);
   const ativas = equipes.filter((e) => e.ativa);
-  const nTravadas = Object.values(rotas).flat().filter((id) => travadas[id]).length;
+  const nTravadas = Object.values(rotas)
+    .flat()
+    .filter((id) => travadas[id]).length;
+  const perfilId = perfilPorId(cfg.perfilId).id;
 
-  const gerar = async () => {
+  const construirEntrada = () => {
+    const porId = new Map(dataset!.paradas.map((p) => [p.id, p]));
+    const fixas: Record<string, Parada[]> = {};
+    const idsFixos = new Set<string>();
+    for (const e of ativas) {
+      const lista = (rotas[e.id] ?? [])
+        .filter((id) => travadas[id])
+        .map((id) => porId.get(id))
+        .filter((p): p is Parada => !!p);
+      fixas[e.id] = lista;
+      lista.forEach((p) => idsFixos.add(p.id));
+    }
+    for (const [eq, ids] of Object.entries(rotas))
+      if (!ativas.some((e) => e.id === eq))
+        ids.filter((id) => travadas[id]).forEach((id) => idsFixos.add(id));
+    return { fixas, candidatas: dataset!.paradas.filter((p) => !idsFixos.has(p.id)) };
+  };
+
+  const gerar = async (comparar = false) => {
     if (!dataset) return;
     if (!ativas.length) {
       toast.error("Selecione ao menos uma equipe para amanhã");
       return;
     }
     setGerando(true);
-    setCarregando("Roteirizando…");
+    setCarregando(comparar ? "Calculando todos os perfis…" : "Calculando a programação…");
     await new Promise((r) => setTimeout(r, 40));
     try {
-      const porId = new Map(dataset.paradas.map((p) => [p.id, p]));
-      const fixas: Record<string, Parada[]> = {};
-      const idsFixos = new Set<string>();
-      for (const e of ativas) {
-        const lista = (rotas[e.id] ?? []).filter((id) => travadas[id]).map((id) => porId.get(id)).filter((p): p is Parada => !!p);
-        fixas[e.id] = lista;
-        lista.forEach((p) => idsFixos.add(p.id));
+      const { fixas, candidatas } = construirEntrada();
+      const dist = provedorLinhaReta(cfg.fatorCorrecao).distanciaKm;
+      const executar = (id: string): OpcaoRoteirizacao & { tempoMs: number } => {
+        const r = programar({
+          paradas: candidatas,
+          equipes: ativas,
+          fixas,
+          cfg: { ...cfg, perfilId: id },
+          dist,
+        });
+        return { rotas: r.rotas, naoAtendidas: r.naoAtendidas, criterio: id, tempoMs: r.tempoMs };
+      };
+      if (comparar) {
+        setResultados(PERFIS.map((p) => executar(p.id)));
+        return;
       }
-      // travadas em equipes inativas continuam fora da distribuição
-      for (const [eq, ids] of Object.entries(rotas)) if (!ativas.some((e) => e.id === eq)) ids.filter((id) => travadas[id]).forEach((id) => idsFixos.add(id));
-      const candidatas = dataset.paradas.filter((p) => !idsFixos.has(p.id));
-      const t0 = performance.now();
-      const r = roteirizar({ paradas: candidatas, equipes: ativas, fixas, cfg, dist: provedorLinhaReta(cfg.fatorCorrecao).distanciaKm });
-      aplicar(r.rotas, r.naoAtendidas);
-      const atendidas = Object.values(r.rotas).flat().length;
-      toast.success(`Roteiro gerado para ${ativas.length} equipe(s)`, {
-        description: `${atendidas} paradas atribuídas · ${r.naoAtendidas.length} não atendidas · ${Math.round(performance.now() - t0)} ms`,
+      const a = executar(perfilId);
+      const outro = PERFIS.find((p) => p.id !== perfilId)!.id;
+      aplicarComparacao(a, executar(outro));
+      toast.success(`Roteiro gerado · ${perfilPorId(perfilId).nome}`, {
+        description: `${Object.values(a.rotas).flat().length} paradas · ${a.naoAtendidas.length} não atendidas · ${Math.round(a.tempoMs)} ms`,
       });
       onOpenChange(false);
     } catch (e) {
       console.error(e);
-      toast.error("Falha ao roteirizar", { description: e instanceof Error ? e.message : String(e) });
+      toast.error("Falha ao roteirizar", {
+        description: e instanceof Error ? e.message : String(e),
+      });
     } finally {
       setGerando(false);
       setCarregando(null);
     }
   };
 
+  const usar = (opcao: OpcaoRoteirizacao) => {
+    const outra = resultados?.find((r) => r.criterio !== opcao.criterio);
+    if (outra) aplicarComparacao(opcao, outra);
+    onOpenChange(false);
+  };
+
   return (
     <Dialog open={aberto} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col">
+      <DialogContent className="flex max-h-[90vh] max-w-4xl flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Route className="h-5 w-5 text-primary" /> Roteirizar automaticamente
           </DialogTitle>
           <DialogDescription>
-            Marque as equipes que trabalham amanhã e ajuste os limites. Prioridade mais alta entra primeiro; equipes recebem as notas mais próximas.
-            {nTravadas > 0 && ` ${nTravadas} atribuição(ões) travada(s) serão mantidas.`}
+            Defina equipes e limites. Atribuições travadas serão preservadas
+            {nTravadas > 0 ? ` (${nTravadas})` : ""}. Restrições duras (habilidade, janela, jornada,
+            material, clima, dependência, raio) nunca são violadas: o que não couber fica sem
+            atribuição, com o motivo.
           </DialogDescription>
         </DialogHeader>
         <div className="-mx-6 min-h-0 flex-1 overflow-y-auto px-6">
           <EquipesEditor />
         </div>
+        <section aria-label="Perfil de programação" className="grid gap-2 sm:grid-cols-3">
+          {PERFIS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => {
+                setCfg({ perfilId: p.id });
+                setResultados(null);
+              }}
+              aria-pressed={perfilId === p.id}
+              className={`rounded-lg border p-3 text-left transition-colors ${perfilId === p.id ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted"}`}
+            >
+              <span className="font-semibold">{p.nome}</span>
+              <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
+                {p.descricao}
+              </span>
+            </button>
+          ))}
+        </section>
+        {perfilPorId(perfilId).estrategia === "otimizador" && (
+          <EditorPesos
+            cfg={cfg}
+            setCfg={(c) => {
+              setCfg(c);
+              setResultados(null);
+            }}
+          />
+        )}
         <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-2">
-          <Switch id="retorno" checked={cfg.retornarBase} onCheckedChange={(v) => setCfg({ retornarBase: v })} />
-          <Label htmlFor="retorno" className="text-sm font-normal">Contar a volta à base no KM e no tempo</Label>
+          <Switch
+            id="retorno"
+            checked={cfg.retornarBase}
+            onCheckedChange={(v) => setCfg({ retornarBase: v })}
+          />
+          <Label htmlFor="retorno" className="text-sm font-normal">
+            Contar a volta à base no KM e no tempo
+          </Label>
         </div>
+        {resultados && (
+          <div className="grid gap-3 lg:grid-cols-3">
+            {resultados.map((r) => (
+              <Resultado
+                key={r.criterio}
+                opcao={r}
+                todas={resultados}
+                equipes={ativas}
+                dataset={dataset!}
+                cfg={cfg}
+                dist={provedorLinhaReta(cfg.fatorCorrecao).distanciaKm}
+                usar={usar}
+              />
+            ))}
+          </div>
+        )}
         <DialogFooter className="gap-2 sm:justify-between">
           <span className="self-center text-xs text-muted-foreground">
-            {ativas.length} equipe(s) · {dataset?.paradas.length ?? 0} equipamentos · fator {cfg.fatorCorrecao.toLocaleString("pt-BR")} · {cfg.velocidadeKmh} km/h
+            {ativas.length} equipe(s) · {dataset?.paradas.length ?? 0} visitas · {cfg.velocidadeKmh}{" "}
+            km/h
           </span>
-          <Button onClick={gerar} disabled={gerando || !dataset}>
-            {gerando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Route className="h-4 w-4" />} Gerar roteiro
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              onClick={() => void gerar(true)}
+              disabled={gerando || !dataset}
+            >
+              {gerando ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Gerar e comparar os
+              perfis
+            </Button>
+            <Button onClick={() => void gerar(false)} disabled={gerando || !dataset}>
+              {gerando ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Route className="h-4 w-4" />
+              )}{" "}
+              Gerar · {perfilPorId(perfilId).nome.toLowerCase()}
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function EditorPesos({
+  cfg,
+  setCfg,
+}: {
+  cfg: Configuracao;
+  setCfg: (c: Partial<Configuracao>) => void;
+}) {
+  const padrao = perfilPorId("otimizado");
+  const peso = (codigo: string) =>
+    cfg.pesos?.[codigo] ?? padrao.objetivos.find((o) => o.codigo === codigo)?.peso ?? 0;
+  return (
+    <section aria-label="Pesos dos objetivos" className="rounded-lg border p-3">
+      <div className="mb-2 flex items-center justify-between">
+        <span className="text-sm font-semibold">Pesos dos objetivos</span>
+        <Button variant="ghost" size="sm" onClick={() => setCfg({ pesos: {} })}>
+          <RotateCcw className="h-3.5 w-3.5" /> Padrão
+        </Button>
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {OBJETIVOS.map((o) => (
+          <label key={o.codigo} className="block" title={o.descricao}>
+            <span className="text-[10.5px] uppercase tracking-wide text-muted-foreground">
+              {o.nome}
+            </span>
+            <Input
+              type="number"
+              min={0}
+              step={0.5}
+              className="h-8 tabular text-sm"
+              value={peso(o.codigo)}
+              onChange={(e) => {
+                const n = parseNumero(e.target.value);
+                if (n !== null && n >= 0) setCfg({ pesos: { ...cfg.pesos, [o.codigo]: n } });
+              }}
+            />
+          </label>
+        ))}
+      </div>
+      <p className="mt-2 text-[11px] text-muted-foreground">
+        Peso 0 desliga o objetivo. "Atender o máximo" deve ficar alto para que nenhuma nota fique de
+        fora por economia de km.
+      </p>
+    </section>
+  );
+}
+
+function Resultado({
+  opcao,
+  todas,
+  equipes,
+  dataset,
+  cfg,
+  dist,
+  usar,
+}: {
+  opcao: OpcaoRoteirizacao;
+  todas: OpcaoRoteirizacao[];
+  equipes: Equipe[];
+  dataset: Dataset;
+  cfg: Configuracao;
+  dist: DistanciaFn;
+  usar: (o: OpcaoRoteirizacao) => void;
+}) {
+  const porId = useMemo(() => new Map(dataset.paradas.map((p) => [p.id, p])), [dataset]);
+  const resumo = useMemo(() => {
+    const de = (o: OpcaoRoteirizacao) => {
+      const linhas = equipes.map((e) => {
+        const ps = (o.rotas[e.id] ?? []).map((id) => porId.get(id)).filter((p): p is Parada => !!p);
+        return {
+          e,
+          m: calcularMetricas(e, ps, cfg, dist),
+          notas: ps.reduce((n, p) => n + p.notas.length, 0),
+          p12: ps.reduce((n, p) => n + p.notas.filter((x) => x.prioridade <= 2).length, 0),
+        };
+      });
+      return {
+        linhas,
+        atendidas: linhas.reduce((n, x) => n + x.notas, 0),
+        km: linhas.reduce((n, x) => n + x.m.kmTotal, 0),
+        tempo: linhas.reduce((n, x) => n + x.m.tempoTotalMin, 0),
+        p12: linhas.reduce((n, x) => n + x.p12, 0),
+        naoAtendidas: o.naoAtendidas.reduce(
+          (n, x) => n + (porId.get(x.idEquipamento)?.notas.length ?? 0),
+          0,
+        ),
+      };
+    };
+    return { este: de(opcao), outras: todas.map(de) };
+  }, [opcao, todas, equipes, porId, cfg, dist]);
+  const { este, outras } = resumo;
+  const melhor = (ok: boolean) =>
+    ok ? "rounded bg-emerald-400/20 px-1 text-emerald-700 dark:text-emerald-300" : "";
+  return (
+    <article className="rounded-xl border p-3">
+      <h3 className="font-semibold">{perfilPorId(opcao.criterio).nome}</h3>
+      <div className="mt-2 grid grid-cols-2 gap-1.5 text-xs">
+        <div className={melhor(outras.every((o) => este.km <= o.km + 1e-6))}>
+          KM total <b>{este.km.toFixed(1)}</b>
+        </div>
+        <div className={melhor(outras.every((o) => este.tempo <= o.tempo + 1e-6))}>
+          Tempo <b>{Math.round(este.tempo)} min</b>
+        </div>
+        <div className={melhor(outras.every((o) => este.atendidas >= o.atendidas))}>
+          Notas atendidas <b>{este.atendidas}</b>
+        </div>
+        <div className={melhor(outras.every((o) => este.naoAtendidas <= o.naoAtendidas))}>
+          Não atendidas <b>{este.naoAtendidas}</b>
+        </div>
+        <div className={melhor(outras.every((o) => este.p12 >= o.p12))}>
+          Prioridade 1 e 2 <b>{este.p12}</b>
+        </div>
+      </div>
+      <ul className="mt-2 space-y-1 border-t pt-2 text-xs">
+        {este.linhas.map(({ e, m, notas }) => (
+          <li key={e.id} className="flex justify-between gap-2">
+            <span className="truncate">
+              {e.nome}: {notas} notas
+            </span>
+            <b className="tabular">{m.kmTotal.toFixed(1)} km</b>
+          </li>
+        ))}
+      </ul>
+      <Button className="mt-3 w-full" onClick={() => usar(opcao)}>
+        Usar esta opção
+      </Button>
+    </article>
   );
 }

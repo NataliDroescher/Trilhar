@@ -7,6 +7,11 @@ export const restricaoKm: RestricaoDura = {
   rota(rota) {
     const max = rota.recurso.equipe.kmMax;
     if (rota.km <= max + 1e-9) return [];
-    return [{ codigo: "KM", mensagem: `${rota.recurso.equipe.nome}: ${rota.km.toFixed(1)} km (limite ${max} km)` }];
+    return [
+      {
+        codigo: "KM",
+        mensagem: `${rota.recurso.equipe.nome}: ${rota.km.toFixed(1)} km (limite ${max} km)`,
+      },
+    ];
   },
 };

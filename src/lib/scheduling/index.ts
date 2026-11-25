@@ -37,10 +37,21 @@ const SOLVERS: Record<Perfil["estrategia"], Solver> = {
   otimizador: solverHeuristico,
 };
 
-export function programar(entrada: EntradaProgramacao, perfil: Perfil = resolverPerfil(entrada.cfg), opcoes?: OpcoesSolver): ResultadoProgramacao {
+export function programar(
+  entrada: EntradaProgramacao,
+  perfil: Perfil = resolverPerfil(entrada.cfg),
+  opcoes?: OpcoesSolver,
+): ResultadoProgramacao {
   const t0 = performance.now();
-  const ctx = criarContexto(entrada.cfg, entrada.dist, { viagem: entrada.viagem, clima: entrada.clima, agora: entrada.agora });
-  const r = SOLVERS[perfil.estrategia].resolver({ visitas: entrada.paradas, equipes: entrada.equipes, fixas: entrada.fixas, ctx, perfil }, opcoes);
+  const ctx = criarContexto(entrada.cfg, entrada.dist, {
+    viagem: entrada.viagem,
+    clima: entrada.clima,
+    agora: entrada.agora,
+  });
+  const r = SOLVERS[perfil.estrategia].resolver(
+    { visitas: entrada.paradas, equipes: entrada.equipes, fixas: entrada.fixas, ctx, perfil },
+    opcoes,
+  );
   return { ...r, perfil, tempoMs: performance.now() - t0 };
 }
 

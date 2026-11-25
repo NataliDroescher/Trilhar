@@ -73,7 +73,8 @@ export function simularRota(
       // Almoça antes de sair se já está no horário, ou se o próximo serviço passaria do limite.
       const previsto = ctx.viagem(atual, v, relogio);
       const fimPrevisto = Math.max(relogio + previsto.min, v.janela?.inicioMin ?? 0) + duracao;
-      if (relogio >= almoco.inicioMin || fimPrevisto > almoco.fimMin - almoco.duracaoMin) fazerAlmoco();
+      if (relogio >= almoco.inicioMin || fimPrevisto > almoco.fimMin - almoco.duracaoMin)
+        fazerAlmoco();
     }
     const partida = relogio;
     const viagem = ctx.viagem(atual, v, partida);
@@ -90,11 +91,21 @@ export function simularRota(
     relogio += duracao;
     servico += duracao;
     servicos += v.notas.length;
-    passos.push({ visita: v, viagem, partidaMin: partida, chegadaMin: chegada, inicioMin: inicio, fimMin: relogio, esperaMin: inicio - chegada, duracaoMin: duracao });
+    passos.push({
+      visita: v,
+      viagem,
+      partidaMin: partida,
+      chegadaMin: chegada,
+      inicioMin: inicio,
+      fimMin: relogio,
+      esperaMin: inicio - chegada,
+      duracaoMin: duracao,
+    });
     atual = v;
   }
   // Jornada que termina depois da janela do almoço sem tê-lo feito: almoça no fim (ou fica pendente).
-  if (almoco && almocoInicio === null && visitas.length && relogio > almoco.inicioMin) fazerAlmoco();
+  if (almoco && almocoInicio === null && visitas.length && relogio > almoco.inicioMin)
+    fazerAlmoco();
 
   let retorno: Viagem | null = null;
   if (cfg.retornarBase && visitas.length) {

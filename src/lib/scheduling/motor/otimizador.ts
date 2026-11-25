@@ -17,16 +17,29 @@ import { diagnosticarNaoAtendida } from "./diagnostico";
 import { EstadoSolucao, melhoresInsercoes, type AvaliacaoRota } from "./estado";
 import type { EntradaMotor, OpcoesSolver, ResultadoMotor, Solver } from "./solver";
 
-const CHAVES_ROTA = ["deslocamento", "prioridade", "horaExtra", "preferenciaHorario", "superqualificacao"] as const;
+const CHAVES_ROTA = [
+  "deslocamento",
+  "prioridade",
+  "horaExtra",
+  "preferenciaHorario",
+  "superqualificacao",
+] as const;
 
 export function custoRotaPonderado(c: CustosRota, perfil: Perfil): number {
   let s = 0;
-  for (const o of perfil.objetivos) if ((CHAVES_ROTA as readonly string[]).includes(o.codigo)) s += o.peso * c[o.codigo as (typeof CHAVES_ROTA)[number]];
+  for (const o of perfil.objetivos)
+    if ((CHAVES_ROTA as readonly string[]).includes(o.codigo))
+      s += o.peso * c[o.codigo as (typeof CHAVES_ROTA)[number]];
   return s;
 }
 
 export function ordemPrioridade(a: Parada, b: Parada): number {
-  return a.prioridade - b.prioridade || valorVisita(b) - valorVisita(a) || compararDatas(a.dataMaisAntiga, b.dataMaisAntiga) || a.id.localeCompare(b.id);
+  return (
+    a.prioridade - b.prioridade ||
+    valorVisita(b) - valorVisita(a) ||
+    compararDatas(a.dataMaisAntiga, b.dataMaisAntiga) ||
+    a.id.localeCompare(b.id)
+  );
 }
 
 /** Prepara o estado com as visitas travadas e todas as demais como não atribuídas. */
@@ -48,13 +61,16 @@ export function prepararEstado(e: EntradaMotor): EstadoSolucao {
 /** Rotas que já violam (por causa de visitas travadas) só podem perder visitas ou ser reordenadas. */
 function aceitavel(nova: AvaliacaoRota, antiga: AvaliacaoRota): boolean {
   if (!nova.violacoes.length) return true;
-  return nova.visitas.length <= antiga.visitas.length && nova.violacoes.length <= antiga.violacoes.length;
+  return (
+    nova.visitas.length <= antiga.visitas.length && nova.violacoes.length <= antiga.violacoes.length
+  );
 }
 
 /** Construção por arrependimento: dentro de cada faixa de prioridade, insere primeiro quem tem menos alternativas boas. */
 export function construir(estado: EstadoSolucao, perfil: Perfil): void {
   const custoDe = (a: AvaliacaoRota, r: Recurso) =>
-    custoRotaPonderado(a.custos, perfil) - custoRotaPonderado(estado.rotas.get(r.id)!.custos, perfil);
+    custoRotaPonderado(a.custos, perfil) -
+    custoRotaPonderado(estado.rotas.get(r.id)!.custos, perfil);
   const pendentes = [...estado.naoAtribuidas.values()].sort(ordemPrioridade);
   const faixas = new Map<number, Parada[]>();
   for (const v of pendentes) faixas.set(v.prioridade, [...(faixas.get(v.prioridade) ?? []), v]);
@@ -66,18 +82,31 @@ export function construir(estado: EstadoSolucao, perfil: Perfil): void {
     const recalcular = (v: Parada, recursos: Recurso[]) => {
       const m = cache.get(v.id) ?? new Map();
       for (const r of recursos) m.delete(r.id);
-      for (const ins of melhoresInsercoes(estado, v, custoDe, recursos)) m.set(ins.recurso.id, { custo: ins.custo, a: ins.avaliacao });
+      for (const ins of melhoresInsercoes(estado, v, custoDe, recursos))
+        m.set(ins.recurso.id, { custo: ins.custo, a: ins.avaliacao });
       cache.set(v.id, m);
     };
     restantes.forEach((v) => recalcular(v, estado.recursos));
     while (restantes.length) {
-      let escolhida: { v: Parada; r: string; a: AvaliacaoRota; regret: number; custo: number } | null = null;
+      let escolhida: {
+        v: Parada;
+        r: string;
+        a: AvaliacaoRota;
+        regret: number;
+        custo: number;
+      } | null = null;
       for (const v of restantes) {
-        const opcoes = [...(cache.get(v.id)?.entries() ?? [])].sort((x, y) => x[1].custo - y[1].custo);
+        const opcoes = [...(cache.get(v.id)?.entries() ?? [])].sort(
+          (x, y) => x[1].custo - y[1].custo,
+        );
         if (!opcoes.length) continue;
         const [rid, melhor] = opcoes[0]!;
         const regret = opcoes.length > 1 ? opcoes[1]![1].custo - melhor.custo : 1e9;
-        if (!escolhida || regret > escolhida.regret + 1e-9 || (Math.abs(regret - escolhida.regret) <= 1e-9 && melhor.custo < escolhida.custo))
+        if (
+          !escolhida ||
+          regret > escolhida.regret + 1e-9 ||
+          (Math.abs(regret - escolhida.regret) <= 1e-9 && melhor.custo < escolhida.custo)
+        )
           escolhida = { v, r: rid, a: melhor.a, regret, custo: melhor.custo };
       }
       if (!escolhida) break;
@@ -98,14 +127,22 @@ export function construir(estado: EstadoSolucao, perfil: Perfil): void {
 }
 
 /** Busca local de primeira melhora. Devolve o número de movimentos aceitos. */
-export function buscaLocal(estado: EstadoSolucao, perfil: Perfil, opcoes: OpcoesSolver = {}): number {
+export function buscaLocal(
+  estado: EstadoSolucao,
+  perfil: Perfil,
+  opcoes: OpcoesSolver = {},
+): number {
   const maxIter = opcoes.maxIteracoes ?? 50;
   const limite = performance.now() + (opcoes.tempoMaxMs ?? 4000);
   let atual: Custos = estado.custos();
   let aceitos = 0;
 
   /** Tenta aplicar; mantém se melhora o custo e não quebra dependências. */
-  const tentar = (novas: Map<string, AvaliacaoRota>, entra: Parada[] = [], sai: Parada[] = []): boolean => {
+  const tentar = (
+    novas: Map<string, AvaliacaoRota>,
+    entra: Parada[] = [],
+    sai: Parada[] = [],
+  ): boolean => {
     for (const [id, a] of novas) if (!aceitavel(a, estado.rotas.get(id)!)) return false;
     const nao = new Map(estado.naoAtribuidas);
     entra.forEach((v) => nao.delete(v.id));
@@ -128,7 +165,13 @@ export function buscaLocal(estado: EstadoSolucao, perfil: Perfil, opcoes: Opcoes
   const inserirPendentes = (): boolean => {
     let ok = false;
     for (const v of [...estado.naoAtribuidas.values()].sort(ordemPrioridade)) {
-      const [melhor] = melhoresInsercoes(estado, v, (a, r) => custoRotaPonderado(a.custos, perfil) - custoRotaPonderado(estado.rotas.get(r.id)!.custos, perfil));
+      const [melhor] = melhoresInsercoes(
+        estado,
+        v,
+        (a, r) =>
+          custoRotaPonderado(a.custos, perfil) -
+          custoRotaPonderado(estado.rotas.get(r.id)!.custos, perfil),
+      );
       if (melhor && tentar(new Map([[melhor.recurso.id, melhor.avaliacao]]), [v])) ok = true;
     }
     return ok;
@@ -178,7 +221,15 @@ export function buscaLocal(estado: EstadoSolucao, perfil: Perfil, opcoes: Opcoes
             const novaB = [...rotaB];
             novaA[i] = w;
             novaB[j] = v;
-            if (tentar(new Map([[ra.id, estado.avaliar(ra, novaA)], [rb.id, estado.avaliar(rb, novaB)]]))) ok = true;
+            if (
+              tentar(
+                new Map([
+                  [ra.id, estado.avaliar(ra, novaA)],
+                  [rb.id, estado.avaliar(rb, novaB)],
+                ]),
+              )
+            )
+              ok = true;
           }
       }
     return ok;
@@ -190,7 +241,11 @@ export function buscaLocal(estado: EstadoSolucao, perfil: Perfil, opcoes: Opcoes
       for (let i = 0; i < estado.rota(r.id).length - 1 && tempoOk(); i++)
         for (let k = i + 1; k < estado.rota(r.id).length; k++) {
           const rota = estado.rota(r.id);
-          const cand = [...rota.slice(0, i), ...rota.slice(i, k + 1).reverse(), ...rota.slice(k + 1)];
+          const cand = [
+            ...rota.slice(0, i),
+            ...rota.slice(i, k + 1).reverse(),
+            ...rota.slice(k + 1),
+          ];
           if (tentar(new Map([[r.id, estado.avaliar(r, cand)]]))) ok = true;
         }
     }
@@ -232,7 +287,10 @@ export function buscaLocal(estado: EstadoSolucao, perfil: Perfil, opcoes: Opcoes
   return aceitos;
 }
 
-export function montarResultado(estado: EstadoSolucao, naoAtendidasIniciais: NaoAtendida[] = []): ResultadoMotor {
+export function montarResultado(
+  estado: EstadoSolucao,
+  naoAtendidasIniciais: NaoAtendida[] = [],
+): ResultadoMotor {
   const rotas: Rotas = {};
   for (const r of estado.recursos) rotas[r.id] = estado.rota(r.id).map((v) => v.id);
   const jaListadas = new Set(naoAtendidasIniciais.map((n) => n.idEquipamento));
@@ -240,7 +298,12 @@ export function montarResultado(estado: EstadoSolucao, naoAtendidasIniciais: Nao
     .filter((v) => !jaListadas.has(v.id))
     .sort(ordemPrioridade)
     .map((v) => diagnosticarNaoAtendida(estado, v));
-  return { rotas, naoAtendidas: [...naoAtendidasIniciais, ...novas], custos: estado.custos(), alertas: estado.violacoes() };
+  return {
+    rotas,
+    naoAtendidas: [...naoAtendidasIniciais, ...novas],
+    custos: estado.custos(),
+    alertas: estado.violacoes(),
+  };
 }
 
 export const solverHeuristico: Solver = {

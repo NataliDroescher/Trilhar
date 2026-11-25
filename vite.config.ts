@@ -16,7 +16,9 @@ import path from "node:path";
 export default defineConfig(({ command, mode }) => {
   // Só variáveis VITE_* vão para o navegador; o restante fica no servidor via process.env.
   const env = loadEnv(mode, process.cwd(), "VITE_");
-  const define = Object.fromEntries(Object.entries(env).map(([k, v]) => [`import.meta.env.${k}`, JSON.stringify(v)]));
+  const define = Object.fromEntries(
+    Object.entries(env).map(([k, v]) => [`import.meta.env.${k}`, JSON.stringify(v)]),
+  );
 
   return {
     define,
@@ -26,15 +28,27 @@ export default defineConfig(({ command, mode }) => {
       tanstackStart({
         server: { entry: "server" },
         // Módulos em **/server/** (chaves de API, chamadas externas) nunca entram no bundle do navegador.
-        importProtection: { behavior: "error", client: { files: ["**/server/**"], specifiers: ["server-only"] } },
+        importProtection: {
+          behavior: "error",
+          client: { files: ["**/server/**"], specifiers: ["server-only"] },
+        },
       }),
-      ...(command === "build" ? [nitro({ preset: process.env["NITRO_PRESET"] || "node-server" })] : []),
+      ...(command === "build"
+        ? [nitro({ preset: process.env["NITRO_PRESET"] || "node-server" })]
+        : []),
       viteReact(),
     ],
     css: { transformer: "lightningcss" },
     resolve: {
       alias: { "@": path.resolve(process.cwd(), "src") },
-      dedupe: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime", "@tanstack/react-query", "@tanstack/query-core"],
+      dedupe: [
+        "react",
+        "react-dom",
+        "react/jsx-runtime",
+        "react/jsx-dev-runtime",
+        "@tanstack/react-query",
+        "@tanstack/query-core",
+      ],
     },
     server: { port: 3000 },
   };

@@ -1,7 +1,7 @@
 ## Project rules (Roteirizador de Notas)
 
 - Source data is read only from the user's Excel files in the browser (SheetJS, `src/lib/excel/`); never import spreadsheet rows into the database — the database stores only saved schedules (programacoes, equipes, atribuicoes). Why: the spec keeps Excel as the single source of truth.
-- Routing rules live as pure, tested functions in `src/lib/routing/` (distance, metrics, optimize, autoAssign, manual) and take a `DistanciaFn`; UI and store must call them instead of re-implementing math. Why: lets us swap straight-line distance for OSRM without touching UI.
+- Scheduling lives in `src/lib/scheduling/` (pure, tested): hard constraints one per file in `restricoes/`, soft objectives in `objetivos.ts`, profiles in `perfis.ts`, solvers in `motor/`. Entry point is `programar()`. The original rules stay in `src/lib/routing/` (distance, metrics, optimize, autoAssign, manual) and are wrapped by `motor/legado.ts`; UI and store must call these instead of re-implementing math.
 - Working state (teams, routes, locks, settings) lives in the zustand store `src/store/useAppStore.ts`, persisted to localStorage with `skipHydration` and rehydrated in `Workspace` after mount. Why: avoids SSR hydration mismatch and keeps the draft across reloads/sign-in.
 - The workspace renders inside `<ClientOnly>` and Leaflet + markercluster load via dynamic import inside `MapaNotas` (lazy). Why: Leaflet touches `window` at import time and breaks SSR.
 - Map marker/route colors use CSS tokens (`--priority-N`, `--team-N`); SVG polylines resolve them at runtime with `resolverCor`. Why: SVG attributes can't read `var()`.
