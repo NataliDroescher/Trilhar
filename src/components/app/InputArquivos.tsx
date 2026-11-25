@@ -31,7 +31,16 @@ export const InputArquivos = forwardRef<InputArquivosHandle>(function InputArqui
         aria-hidden
         tabIndex={-1}
       />
-      <input ref={arquivos} type="file" className="hidden" multiple accept=".xlsx,.xls,.xlsm,.csv" onChange={onChange} aria-hidden tabIndex={-1} />
+      <input
+        ref={arquivos}
+        type="file"
+        className="hidden"
+        multiple
+        accept=".xlsx,.xls,.xlsm,.csv"
+        onChange={onChange}
+        aria-hidden
+        tabIndex={-1}
+      />
     </>
   );
 });

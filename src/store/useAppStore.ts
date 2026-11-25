@@ -47,6 +47,12 @@ export interface Programacao {
 /** Id do perfil de programação (ver src/lib/scheduling/perfis.ts). */
 export type CriterioRoteirizacao = string;
 
+export interface PreviaRoteirizacao {
+  /** Equipamentos da região roteirizada. */
+  ids: string[];
+  antes: { rotas: Rotas; naoAtendidas: NaoAtendida[]; travadas: Record<string, boolean> };
+}
+
 export interface AlvoDesenho {
   tipo: Area["tipo"];
   lista: "multiplicadores" | "bloqueios" | "zonasRisco";
@@ -128,6 +134,14 @@ interface Estado {
   alternarTrava: (id: string) => void;
   travarEquipe: (equipeId: string, travar: boolean) => void;
   aplicarRoteirizacao: (rotas: Rotas, naoAtendidas: NaoAtendida[]) => void;
+  /**
+   * Prévia da roteirização de uma região: o resultado já aparece no mapa e no painel (e pode ser
+   * editado), mas pode ser descartado — volta exatamente ao plano anterior.
+   */
+  previa: PreviaRoteirizacao | null;
+  aplicarPrevia: (rotas: Rotas, naoAtendidas: NaoAtendida[], ids: string[]) => void;
+  confirmarPrevia: () => void;
+  descartarPrevia: () => void;
   aplicarComparacao: (ativa: OpcaoRoteirizacao, alternativa: OpcaoRoteirizacao) => void;
   alternarComparacao: () => void;
   limparRotas: (somenteNaoTravadas: boolean) => void;
@@ -467,6 +481,31 @@ export const useAppStore = create<Estado>()(
           Object.assign(rotas, novas);
           return { rotas, naoAtendidas, abaLateral: "roteiros" };
         }),
+      previa: null,
+      aplicarPrevia: (novas, naoAtendidas, ids) =>
+        set((s) => {
+          const antes = s.previa?.antes ?? {
+            rotas: s.rotas,
+            naoAtendidas: s.naoAtendidas,
+            travadas: s.travadas,
+          };
+          const rotas: Rotas = { ...s.rotas, ...novas };
+          const atribuidas = new Set(Object.values(rotas).flat());
+          const novasNao = new Set(naoAtendidas.map((n) => n.idEquipamento));
+          return {
+            rotas,
+            naoAtendidas: [
+              ...s.naoAtendidas.filter(
+                (n) => !atribuidas.has(n.idEquipamento) && !novasNao.has(n.idEquipamento),
+              ),
+              ...naoAtendidas,
+            ],
+            previa: { ids: [...new Set([...(s.previa?.ids ?? []), ...ids])], antes },
+            abaLateral: "roteiros",
+          };
+        }),
+      confirmarPrevia: () => set({ previa: null, selecao: [] }),
+      descartarPrevia: () => set((s) => (s.previa ? { ...s.previa.antes, previa: null } : {})),
       limparRotas: (somenteNaoTravadas) =>
         set((s) => {
           if (!somenteNaoTravadas)

@@ -2,7 +2,14 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CalendarDays, FolderOpen, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { fmtDataIso } from "@/lib/domain/format";
@@ -15,7 +22,13 @@ import {
 } from "@/lib/persistence/programacoes";
 import { useAppStore } from "@/store/useAppStore";
 
-export function SalvarDialog({ aberto, onOpenChange }: { aberto: boolean; onOpenChange: (v: boolean) => void }) {
+export function SalvarDialog({
+  aberto,
+  onOpenChange,
+}: {
+  aberto: boolean;
+  onOpenChange: (v: boolean) => void;
+}) {
   const programacao = useAppStore((s) => s.programacao);
   const setProgramacao = useAppStore((s) => s.setProgramacao);
   const [nome, setNome] = useState("");
@@ -48,7 +61,9 @@ export function SalvarDialog({ aberto, onOpenChange }: { aberto: boolean; onOpen
       onOpenChange(false);
     } catch (e) {
       console.error(e);
-      toast.error("Não foi possível salvar", { description: e instanceof Error ? e.message : String(e) });
+      toast.error("Não foi possível salvar", {
+        description: e instanceof Error ? e.message : String(e),
+      });
     } finally {
       setSalvando(false);
     }
@@ -59,7 +74,9 @@ export function SalvarDialog({ aberto, onOpenChange }: { aberto: boolean; onOpen
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle>Salvar programação</DialogTitle>
-          <DialogDescription>Guarda equipes, limites, roteiros e não atendidas. As planilhas continuam na sua pasta.</DialogDescription>
+          <DialogDescription>
+            Guarda equipes, limites, roteiros e não atendidas. As planilhas continuam na sua pasta.
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1">
@@ -68,7 +85,12 @@ export function SalvarDialog({ aberto, onOpenChange }: { aberto: boolean; onOpen
           </div>
           <div className="space-y-1">
             <Label htmlFor="prog-data">Data do atendimento</Label>
-            <Input id="prog-data" type="date" value={data} onChange={(e) => setData(e.target.value)} />
+            <Input
+              id="prog-data"
+              type="date"
+              value={data}
+              onChange={(e) => setData(e.target.value)}
+            />
           </div>
         </div>
         <DialogFooter className="gap-2">
@@ -87,7 +109,13 @@ export function SalvarDialog({ aberto, onOpenChange }: { aberto: boolean; onOpen
   );
 }
 
-export function AbrirDialog({ aberto, onOpenChange }: { aberto: boolean; onOpenChange: (v: boolean) => void }) {
+export function AbrirDialog({
+  aberto,
+  onOpenChange,
+}: {
+  aberto: boolean;
+  onOpenChange: (v: boolean) => void;
+}) {
   const [lista, setLista] = useState<ProgramacaoResumo[] | null>(null);
   const [abrindo, setAbrindo] = useState<string | null>(null);
   const carregar = useAppStore((s) => s.carregarProgramacao);
@@ -98,7 +126,9 @@ export function AbrirDialog({ aberto, onOpenChange }: { aberto: boolean; onOpenC
     listarProgramacoes()
       .then(setLista)
       .catch((e) => {
-        toast.error("Não foi possível listar", { description: e instanceof Error ? e.message : String(e) });
+        toast.error("Não foi possível listar", {
+          description: e instanceof Error ? e.message : String(e),
+        });
         setLista([]);
       });
   }, [aberto]);
@@ -120,7 +150,9 @@ export function AbrirDialog({ aberto, onOpenChange }: { aberto: boolean; onOpenC
       });
       onOpenChange(false);
     } catch (e) {
-      toast.error("Não foi possível abrir", { description: e instanceof Error ? e.message : String(e) });
+      toast.error("Não foi possível abrir", {
+        description: e instanceof Error ? e.message : String(e),
+      });
     } finally {
       setAbrindo(null);
     }
@@ -130,9 +162,12 @@ export function AbrirDialog({ aberto, onOpenChange }: { aberto: boolean; onOpenC
     try {
       await excluirProgramacao(id);
       setLista((l) => l?.filter((x) => x.id !== id) ?? null);
-      if (useAppStore.getState().programacao.id === id) useAppStore.getState().setProgramacao({ id: null });
+      if (useAppStore.getState().programacao.id === id)
+        useAppStore.getState().setProgramacao({ id: null });
     } catch (e) {
-      toast.error("Não foi possível excluir", { description: e instanceof Error ? e.message : String(e) });
+      toast.error("Não foi possível excluir", {
+        description: e instanceof Error ? e.message : String(e),
+      });
     }
   };
 
@@ -141,7 +176,9 @@ export function AbrirDialog({ aberto, onOpenChange }: { aberto: boolean; onOpenC
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>Abrir programação</DialogTitle>
-          <DialogDescription>Reabre equipes e roteiros salvos. Os pontos vêm das planilhas carregadas.</DialogDescription>
+          <DialogDescription>
+            Reabre equipes e roteiros salvos. Os pontos vêm das planilhas carregadas.
+          </DialogDescription>
         </DialogHeader>
         <div className="max-h-[60vh] space-y-1.5 overflow-y-auto">
           {lista === null && (
@@ -149,21 +186,42 @@ export function AbrirDialog({ aberto, onOpenChange }: { aberto: boolean; onOpenC
               <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
             </div>
           )}
-          {lista?.length === 0 && <div className="py-8 text-center text-sm text-muted-foreground">Nenhuma programação salva ainda.</div>}
+          {lista?.length === 0 && (
+            <div className="py-8 text-center text-sm text-muted-foreground">
+              Nenhuma programação salva ainda.
+            </div>
+          )}
           {lista?.map((p) => (
             <div key={p.id} className="flex items-center gap-3 rounded-md border px-3 py-2">
               <CalendarDays className="h-4 w-4 shrink-0 text-primary" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium">{p.nome}</div>
                 <div className="text-xs text-muted-foreground">
-                  {fmtDataIso(p.data_programacao)} · {p.resumo?.equipes ?? 0} equipes · {p.resumo?.paradas ?? 0} paradas
+                  {fmtDataIso(p.data_programacao)} · {p.resumo?.equipes ?? 0} equipes ·{" "}
+                  {p.resumo?.paradas ?? 0} paradas
                   {p.resumo?.naoAtendidas ? ` · ${p.resumo.naoAtendidas} não atendidas` : ""}
                 </div>
               </div>
-              <Button size="sm" variant="secondary" onClick={() => abrir(p.id)} disabled={!!abrindo}>
-                {abrindo === p.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <FolderOpen className="h-4 w-4" />} Abrir
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => abrir(p.id)}
+                disabled={!!abrindo}
+              >
+                {abrindo === p.id ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <FolderOpen className="h-4 w-4" />
+                )}{" "}
+                Abrir
               </Button>
-              <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Excluir" onClick={() => excluir(p.id)}>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8"
+                aria-label="Excluir"
+                onClick={() => excluir(p.id)}
+              >
                 <Trash2 className="h-4 w-4" />
               </Button>
             </div>

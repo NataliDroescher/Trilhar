@@ -1,7 +1,19 @@
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, Info, XCircle } from "lucide-react";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useAppStore } from "@/store/useAppStore";
 import { cn } from "@/lib/utils";
 
@@ -31,36 +43,62 @@ export function DiagnosticoDialog() {
         <div className="-mx-6 min-h-0 flex-1 space-y-4 overflow-y-auto px-6">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {d.arquivos.map((a) => (
-              <div key={a.tipo} className={cn("rounded-md border p-2 text-xs", !a.arquivo && a.obrigatorio && "border-destructive/50 bg-destructive/5")}>
+              <div
+                key={a.tipo}
+                className={cn(
+                  "rounded-md border p-2 text-xs",
+                  !a.arquivo && a.obrigatorio && "border-destructive/50 bg-destructive/5",
+                )}
+              >
                 <div className="flex items-center gap-1.5 font-medium">
                   <FileSpreadsheet className="h-3.5 w-3.5 text-primary" />
                   {a.tipo}
                 </div>
                 <div className="mt-1 text-muted-foreground">
-                  {a.arquivo ? <span className="tabular">{a.linhas} linhas</span> : a.obrigatorio ? "não encontrado" : "opcional"}
+                  {a.arquivo ? (
+                    <span className="tabular">{a.linhas} linhas</span>
+                  ) : a.obrigatorio ? (
+                    "não encontrado"
+                  ) : (
+                    "opcional"
+                  )}
                 </div>
               </div>
             ))}
           </div>
           <div className="grid grid-cols-3 gap-2 text-center">
-            <Resumo rotulo="Equipamentos válidos" valor={`${r.equipamentosValidos}/${r.equipamentos}`} />
-            <Resumo rotulo="Notas pendentes válidas" valor={`${r.notasValidas}/${r.notasPendentes}`} />
+            <Resumo
+              rotulo="Equipamentos válidos"
+              valor={`${r.equipamentosValidos}/${r.equipamentos}`}
+            />
+            <Resumo
+              rotulo="Notas pendentes válidas"
+              valor={`${r.notasValidas}/${r.notasPendentes}`}
+            />
             <Resumo rotulo="Pontos no mapa" valor={`${r.paradas}`} />
           </div>
           {d.itens.length === 0 ? (
             <div className="flex items-center gap-2 rounded-md bg-success/10 p-3 text-sm">
-              <CheckCircle2 className="h-4 w-4 text-success" /> Tudo certo: todas as tabelas cruzaram sem problemas.
+              <CheckCircle2 className="h-4 w-4 text-success" /> Tudo certo: todas as tabelas
+              cruzaram sem problemas.
             </div>
           ) : (
             <Accordion type="multiple" className="rounded-md border">
               {d.itens.map((item, i) => (
                 <AccordionItem key={i} value={String(i)} className="px-3 last:border-0">
-                  <AccordionTrigger className="py-2.5 text-sm hover:no-underline" disabled={!item.registros?.length}>
+                  <AccordionTrigger
+                    className="py-2.5 text-sm hover:no-underline"
+                    disabled={!item.registros?.length}
+                  >
                     <span className="flex items-start gap-2 text-left">
                       {ICONE[item.severidade]}
                       <span>
                         <span className="font-medium">{item.titulo}</span>
-                        {item.detalhe && <span className="block text-xs font-normal text-muted-foreground">{item.detalhe}</span>}
+                        {item.detalhe && (
+                          <span className="block text-xs font-normal text-muted-foreground">
+                            {item.detalhe}
+                          </span>
+                        )}
                       </span>
                     </span>
                   </AccordionTrigger>
@@ -68,7 +106,9 @@ export function DiagnosticoDialog() {
                     <AccordionContent>
                       <div className="tabular flex max-h-40 flex-wrap gap-1 overflow-y-auto text-[11px]">
                         {item.registros.map((reg) => (
-                          <span key={reg} className="rounded bg-muted px-1.5 py-0.5">{reg}</span>
+                          <span key={reg} className="rounded bg-muted px-1.5 py-0.5">
+                            {reg}
+                          </span>
                         ))}
                       </div>
                     </AccordionContent>
@@ -79,7 +119,9 @@ export function DiagnosticoDialog() {
           )}
         </div>
         <DialogFooter>
-          <Button onClick={() => setAberto(false)}>{d.podeSeguir ? "Seguir com os dados" : "Fechar"}</Button>
+          <Button onClick={() => setAberto(false)}>
+            {d.podeSeguir ? "Seguir com os dados" : "Fechar"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

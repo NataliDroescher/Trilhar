@@ -52,11 +52,6 @@ export function AutoRoteirizarDialog({
   const [resultados, setResultados] = useState<OpcaoRoteirizacao[] | null>(null);
   // Estabilidade: ao reotimizar com um plano já montado, o perfil otimizado evita mudar atribuições.
   const temPlano = Object.values(rotas).some((ids) => ids.length > 0);
-  // Modo seleção: roteiriza só os equipamentos selecionados, por prioridade com P1 sempre primeiro.
-  const selecao = useAppStore((s) => s.selecao);
-  const aplicarRoteirizacao = useAppStore((s) => s.aplicarRoteirizacao);
-  const [soSelecionados, setSoSelecionados] = useState(true);
-  const modoSelecao = selecao.length > 0 && soSelecionados;
   const [manterPlano, setManterPlano] = useState(true);
   const ativas = equipes.filter((e) => e.ativa);
   const nTravadas = Object.values(rotas)
@@ -79,15 +74,7 @@ export function AutoRoteirizarDialog({
     for (const [eq, ids] of Object.entries(rotas))
       if (!ativas.some((e) => e.id === eq))
         ids.filter((id) => travadas[id]).forEach((id) => idsFixos.add(id));
-    const escolhidos = new Set(selecao);
-    return {
-      fixas,
-      candidatas: paradas.filter(
-        (p) =>
-          !idsFixos.has(p.id) &&
-          (!modoSelecao || escolhidos.has(p.idEquipamento ?? p.id) || escolhidos.has(p.id)),
-      ),
-    };
+    return { fixas, candidatas: paradas.filter((p) => !idsFixos.has(p.id)) };
   };
 
   const gerar = async (comparar = false) => {
@@ -135,9 +122,7 @@ export function AutoRoteirizarDialog({
           paradas: candidatas,
           equipes: ativas,
           fixas,
-          cfg: modoSelecao
-            ? { ...cfg, perfilId: "prioridade", ordemEstritaPrioridade: true }
-            : { ...cfg, perfilId: id },
+          cfg: { ...cfg, perfilId: id },
           dist: vd.dist,
           viagem: vd.viagem,
           folgaViagem,
@@ -149,18 +134,6 @@ export function AutoRoteirizarDialog({
       };
       if (comparar) {
         setResultados(PERFIS.map((p) => executar(p.id)));
-        return;
-      }
-      if (modoSelecao) {
-        const a = executar("prioridade");
-        aplicarRoteirizacao(a.rotas, a.naoAtendidas);
-        toast.success(
-          `Roteiro dos ${candidatas.length} selecionados · por prioridade (P1 primeiro)`,
-          {
-            description: `${Object.values(a.rotas).flat().length} paradas · ${a.naoAtendidas.length} não atendidas. Inclua com "Destinar" ou remova pelo X da parada.`,
-          },
-        );
-        onOpenChange(false);
         return;
       }
       const a = executar(perfilId);
@@ -204,35 +177,7 @@ export function AutoRoteirizarDialog({
         <div className="-mx-6 min-h-0 flex-1 overflow-y-auto px-6">
           <EquipesEditor />
         </div>
-        {selecao.length > 0 && (
-          <div className="rounded-lg border border-primary/50 bg-primary/5 px-3 py-2">
-            <div className="flex items-center gap-2">
-              <Switch
-                id="so-selecao"
-                checked={soSelecionados}
-                onCheckedChange={(v) => {
-                  setSoSelecionados(v);
-                  setResultados(null);
-                }}
-              />
-              <Label htmlFor="so-selecao" className="text-sm font-semibold">
-                Roteirizar apenas os {selecao.length} equipamento(s) selecionado(s)
-              </Label>
-            </div>
-            {soSelecionados && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                Por prioridade, com <b>P1 sempre primeiro</b> na rota (depois P2, P3…; o menor
-                trajeto dentro de cada prioridade), sempre dentro da jornada. O restante do roteiro
-                atual sai, exceto as paradas travadas. Depois você pode incluir equipamentos
-                (selecione e use "Destinar") ou excluir (X na parada).
-              </p>
-            )}
-          </div>
-        )}
-        <section
-          aria-label="Perfil de programação"
-          className={`grid gap-2 sm:grid-cols-3 ${modoSelecao ? "pointer-events-none opacity-40" : ""}`}
-        >
+        <section aria-label="Perfil de programação" className="grid gap-2 sm:grid-cols-3">
           {PERFIS.map((p) => (
             <button
               key={p.id}
@@ -296,8 +241,7 @@ export function AutoRoteirizarDialog({
           <div className="flex items-center gap-2 sm:col-span-2">
             <Switch
               id="estrita"
-              checked={modoSelecao || !!cfg.ordemEstritaPrioridade}
-              disabled={modoSelecao}
+              checked={!!cfg.ordemEstritaPrioridade}
               onCheckedChange={(v) => {
                 setCfg({ ordemEstritaPrioridade: v });
                 setResultados(null);
@@ -348,7 +292,7 @@ export function AutoRoteirizarDialog({
             <Button
               variant="outline"
               onClick={() => void gerar(true)}
-              disabled={gerando || !dataset || modoSelecao}
+              disabled={gerando || !dataset}
             >
               {gerando ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Gerar e comparar os
               perfis
@@ -359,9 +303,7 @@ export function AutoRoteirizarDialog({
               ) : (
                 <Route className="h-4 w-4" />
               )}{" "}
-              {modoSelecao
-                ? `Gerar · ${selecao.length} selecionados`
-                : `Gerar · ${perfilPorId(perfilId).nome.toLowerCase()}`}
+              Gerar · {perfilPorId(perfilId).nome.toLowerCase()}
             </Button>
           </div>
         </DialogFooter>

@@ -7,6 +7,7 @@ import type { Equipe, Parada } from "@/lib/domain/types";
 import { classePrioridade, corEquipe, fmtData, fmtDuracao, resolverCor } from "@/lib/domain/format";
 import { useAtribuicoes, useParadasPorId } from "@/hooks/useRoteiro";
 import { useTracados } from "@/hooks/useTracados";
+import { BannerPrevia, BarraSelecao } from "./AcoesRegiao";
 import { useAppStore } from "@/store/useAppStore";
 import { useParadasFiltradas } from "@/hooks/useParadasFiltradas";
 import { haversineKm } from "@/lib/routing/distance";
@@ -638,6 +639,9 @@ export default function MapaNotas() {
                 : "Linha reta · para seguir as ruas, escolha OpenRouteService em Cadastros → Deslocamento"}
         </div>
       )}
+
+      <BarraSelecao />
+      {!desenho && modo === "nenhum" && <BannerPrevia />}
 
       <Legenda equipes={equipes.filter((e) => e.ativa || (rotas[e.id]?.length ?? 0) > 0)} />
     </div>

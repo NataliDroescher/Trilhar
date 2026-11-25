@@ -95,9 +95,11 @@ planilhas não têm as colunas novas — garantido por `src/test/lib/legado.snap
   qualquer perfil. Na rota, todas as P1 antes das P2, depois P3…; dentro da mesma prioridade, o menor
   trajeto. Nunca passa da jornada nem de outra restrição dura: o que não cabe sai (a menos
   prioritária primeiro), tenta outra equipe e, se não couber, fica sem atribuição com o motivo.
-- **Roteirizar só os selecionados**: com equipamentos selecionados no mapa, o diálogo oferece
-  roteirizar apenas eles, por prioridade com P1 sempre primeiro. O restante do roteiro sai (exceto
-  paradas travadas). Para incluir depois: selecione e use "Destinar"; para excluir: X na parada.
+- **Roteirizar uma região marcada no mapa** (`roteirizarRegiao.ts`): marque com retângulo, polígono
+  ou Ctrl+clique e use "Roteirizar seleção" na barra do mapa — sem escolher equipes. Os equipamentos
+  vão para as equipes ativas mais próximas, da maior para a menor prioridade (P1 primeiro), sem passar
+  da jornada; o que já estava roteirizado é mantido. O resultado entra como **prévia**: edite se
+  precisar e **Confirmar**, ou **Descartar** para voltar exatamente ao plano anterior.
 - **Atribuição manual fora dos limites**: atribuir, mover ou reordenar à mão pode passar da jornada,
   KM, serviços ou outra restrição — o sistema deixa, mas avisa (aviso na tela e destaque no cartão
   da equipe). A roteirização automática nunca passa.

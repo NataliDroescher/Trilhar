@@ -3,7 +3,13 @@ import { Search, Send, Undo2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { corEquipe, fmtDuracao } from "@/lib/domain/format";
 import { useAtribuicoes } from "@/hooks/useRoteiro";
@@ -45,7 +51,8 @@ export function PainelNotas() {
     return c;
   }, [dataset, atrib]);
 
-  const todosFiltradosSelecionados = filtradas.length > 0 && filtradas.every((p) => selSet.has(p.id));
+  const todosFiltradosSelecionados =
+    filtradas.length > 0 && filtradas.every((p) => selSet.has(p.id));
   const algumSelecionadoAtribuido = selecao.some((id) => atrib.has(id));
   const notasSelecionadas = useMemo(() => {
     const porId = new Map((dataset?.paradas ?? []).map((p) => [p.id, p]));
@@ -88,13 +95,21 @@ export function PainelNotas() {
             aria-label="Filtrar por prioridade"
           >
             {[1, 2, 3, 4].map((p) => (
-              <ToggleGroupItem key={p} value={String(p)} className="h-8 px-2 tabular text-xs" aria-label={`Prioridade ${p}`}>
+              <ToggleGroupItem
+                key={p}
+                value={String(p)}
+                className="h-8 px-2 tabular text-xs"
+                aria-label={`Prioridade ${p}`}
+              >
                 P{p}
                 {p === 4 ? "+" : ""}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          <Select value={filtros.tipo ?? "__todos"} onValueChange={(v) => setFiltros({ tipo: v === "__todos" ? null : v })}>
+          <Select
+            value={filtros.tipo ?? "__todos"}
+            onValueChange={(v) => setFiltros({ tipo: v === "__todos" ? null : v })}
+          >
             <SelectTrigger className="h-8 min-w-0 flex-1 text-xs" aria-label="Tipo de serviço">
               <SelectValue placeholder="Tipo de serviço" />
             </SelectTrigger>
@@ -117,9 +132,15 @@ export function PainelNotas() {
           className="w-full"
           aria-label="Filtrar por situação"
         >
-          <ToggleGroupItem value="todos" className="h-8 flex-1 text-xs">Todos</ToggleGroupItem>
-          <ToggleGroupItem value="nao" className="h-8 flex-1 text-xs">Não atribuídos</ToggleGroupItem>
-          <ToggleGroupItem value="sim" className="h-8 flex-1 text-xs">Atribuídos</ToggleGroupItem>
+          <ToggleGroupItem value="todos" className="h-8 flex-1 text-xs">
+            Todos
+          </ToggleGroupItem>
+          <ToggleGroupItem value="nao" className="h-8 flex-1 text-xs">
+            Não atribuídos
+          </ToggleGroupItem>
+          <ToggleGroupItem value="sim" className="h-8 flex-1 text-xs">
+            Atribuídos
+          </ToggleGroupItem>
         </ToggleGroup>
       </div>
 
@@ -136,12 +157,16 @@ export function PainelNotas() {
           />
           Selecionar {filtradas.length} filtrado(s)
         </label>
-        <span className="tabular">{filtradas.length}/{dataset?.paradas.length ?? 0}</span>
+        <span className="tabular">
+          {filtradas.length}/{dataset?.paradas.length ?? 0}
+        </span>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {filtradas.length === 0 && (
-          <div className="px-4 py-10 text-center text-sm text-muted-foreground">Nenhum equipamento com esses filtros.</div>
+          <div className="px-4 py-10 text-center text-sm text-muted-foreground">
+            Nenhum equipamento com esses filtros.
+          </div>
         )}
         <ul>
           {filtradas.slice(0, LIMITE_LISTA).map((p) => {
@@ -155,7 +180,9 @@ export function PainelNotas() {
                   "group flex cursor-pointer gap-3 border-b border-border/60 px-4 py-2.5 transition-colors hover:bg-muted/60",
                   sel && "bg-accent hover:bg-accent",
                 )}
-                onClick={(e) => (e.ctrlKey || e.metaKey || e.shiftKey ? alternarSelecao(p.id) : focar(p.id))}
+                onClick={(e) =>
+                  e.ctrlKey || e.metaKey || e.shiftKey ? alternarSelecao(p.id) : focar(p.id)
+                }
               >
                 <Checkbox
                   checked={sel}
@@ -173,10 +200,13 @@ export function PainelNotas() {
                   <div className="mt-0.5 truncate text-xs text-muted-foreground">{p.endereco}</div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px]">
                     <span>
-                      <b className="tabular">{p.notas.length}</b> nota{p.notas.length > 1 ? "s" : ""}
+                      <b className="tabular">{p.notas.length}</b> nota
+                      {p.notas.length > 1 ? "s" : ""}
                     </span>
                     <span className="tabular text-muted-foreground">{fmtDuracao(p.tempoMin)}</span>
-                    <span className="truncate text-muted-foreground">{[...new Set(p.notas.map((n) => n.tipoServico))].join(", ")}</span>
+                    <span className="truncate text-muted-foreground">
+                      {[...new Set(p.notas.map((n) => n.tipoServico))].join(", ")}
+                    </span>
                   </div>
                 </div>
                 {eq && (
@@ -199,24 +229,37 @@ export function PainelNotas() {
         <div className="border-t bg-card px-4 py-3 shadow-float">
           <div className="mb-2 flex items-center justify-between text-sm">
             <span>
-              <b className="tabular">{selecao.length}</b> equipamento(s) · <span className="tabular">{notasSelecionadas}</span> nota(s)
+              <b className="tabular">{selecao.length}</b> equipamento(s) ·{" "}
+              <span className="tabular">{notasSelecionadas}</span> nota(s)
             </span>
             <Button variant="ghost" size="sm" className="h-7 px-2" onClick={limparSelecao}>
               <X className="h-3.5 w-3.5" /> Limpar
             </Button>
           </div>
           <div className="flex gap-2">
-            <Button className="flex-1" onClick={() => setDestinarAberto(true)} disabled={!equipes.length}>
+            <Button
+              className="flex-1"
+              onClick={() => setDestinarAberto(true)}
+              disabled={!equipes.length}
+            >
               <Send className="h-4 w-4" /> Destinar para equipe
             </Button>
             {algumSelecionadoAtribuido && (
-              <Button variant="outline" onClick={() => removerAtribuicao(selecao)} title="Remover da equipe">
+              <Button
+                variant="outline"
+                onClick={() => removerAtribuicao(selecao)}
+                title="Remover da equipe"
+              >
                 <Undo2 className="h-4 w-4" />
                 <span className="sr-only">Remover da equipe</span>
               </Button>
             )}
           </div>
-          {!equipes.length && <p className="mt-2 text-xs text-muted-foreground">Cadastre uma equipe antes de destinar.</p>}
+          {!equipes.length && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Cadastre uma equipe antes de destinar.
+            </p>
+          )}
         </div>
       )}
       <DestinarDialog aberto={destinarAberto} onOpenChange={setDestinarAberto} />
@@ -224,9 +267,22 @@ export function PainelNotas() {
   );
 }
 
-function Contador({ rotulo, valor, destaque }: { rotulo: string; valor: number; destaque?: boolean }) {
+function Contador({
+  rotulo,
+  valor,
+  destaque,
+}: {
+  rotulo: string;
+  valor: number;
+  destaque?: boolean;
+}) {
   return (
-    <div className={cn("rounded-lg border bg-card px-3 py-2", destaque && "border-signal/60 bg-signal/10")}>
+    <div
+      className={cn(
+        "rounded-lg border bg-card px-3 py-2",
+        destaque && "border-signal/60 bg-signal/10",
+      )}
+    >
       <div className="tabular text-xl font-semibold leading-none">{valor}</div>
       <div className="mt-1 text-[11px] text-muted-foreground">{rotulo}</div>
     </div>

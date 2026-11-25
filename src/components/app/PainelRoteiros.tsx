@@ -49,6 +49,7 @@ import { cn } from "@/lib/utils";
 import { MetricasEquipe } from "./MetricasEquipe";
 import { PrioridadeBadge } from "./PrioridadeBadge";
 import { RiscoClima } from "./RiscoClima";
+import { BannerPrevia } from "./AcoesRegiao";
 
 export function PainelRoteiros() {
   const roteiros = useRoteiros();
@@ -136,6 +137,7 @@ export function PainelRoteiros() {
           </DropdownMenu>
         </div>
       </div>
+      <BannerPrevia compacto />
       <RiscoClima />
       <div className="space-y-3 p-3">
         {visiveis.map((r) => (

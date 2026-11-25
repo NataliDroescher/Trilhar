@@ -2,7 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { corEquipe, minParaHoraSafe } from "@/lib/domain/format";
@@ -33,7 +40,10 @@ export function DestinarDialog({
   const porId = useParadasPorId();
   const dist = useDistancia();
   const atrib = useAtribuicoes();
-  const ordenadas = useMemo(() => [...equipes].sort((a, b) => Number(b.ativa) - Number(a.ativa)), [equipes]);
+  const ordenadas = useMemo(
+    () => [...equipes].sort((a, b) => Number(b.ativa) - Number(a.ativa)),
+    [equipes],
+  );
   const [equipeId, setEquipeId] = useState<string>("");
 
   useEffect(() => {
@@ -48,8 +58,12 @@ export function DestinarDialog({
   const previa = useMemo(() => {
     if (!equipe) return null;
     const novas = atribuirManual(rotas, ids, equipe, porId, cfg, dist);
-    const paradas = (novas[equipe.id] ?? []).map((id) => porId.get(id)).filter((p): p is Parada => !!p);
-    const antes = (rotas[equipe.id] ?? []).map((id) => porId.get(id)).filter((p): p is Parada => !!p);
+    const paradas = (novas[equipe.id] ?? [])
+      .map((id) => porId.get(id))
+      .filter((p): p is Parada => !!p);
+    const antes = (rotas[equipe.id] ?? [])
+      .map((id) => porId.get(id))
+      .filter((p): p is Parada => !!p);
     return {
       depois: calcularMetricas(equipe, paradas, cfg, dist),
       antes: calcularMetricas(equipe, antes, cfg, dist),
@@ -64,7 +78,9 @@ export function DestinarDialog({
     if (!idsProp) limparSelecao();
     onOpenChange(false);
     toast.success(`${ids.length} equipamento(s) destinados à ${equipe.nome}`, {
-      description: violou ? "Atenção: a equipe ultrapassou um limite." : "Ordem das paradas reotimizada.",
+      description: violou
+        ? "Atenção: a equipe ultrapassou um limite."
+        : "Ordem das paradas reotimizada.",
     });
   };
 
@@ -74,10 +90,15 @@ export function DestinarDialog({
         <DialogHeader>
           <DialogTitle>Destinar para equipe</DialogTitle>
           <DialogDescription>
-            {ids.length} equipamento(s) com todas as suas notas. A ordem das paradas será reotimizada e a atribuição fica travada.
+            {ids.length} equipamento(s) com todas as suas notas. A ordem das paradas será
+            reotimizada e a atribuição fica travada.
           </DialogDescription>
         </DialogHeader>
-        <RadioGroup value={equipeId} onValueChange={setEquipeId} className="max-h-56 gap-1.5 overflow-y-auto pr-1">
+        <RadioGroup
+          value={equipeId}
+          onValueChange={setEquipeId}
+          className="max-h-56 gap-1.5 overflow-y-auto pr-1"
+        >
           {ordenadas.map((e) => (
             <Label
               key={e.id}
@@ -90,7 +111,9 @@ export function DestinarDialog({
               <RadioGroupItem id={`dest-${e.id}`} value={e.id} />
               <span className="h-3 w-3 rounded-[3px]" style={{ background: corEquipe(e.cor) }} />
               <span className="flex-1 font-medium">{e.nome}</span>
-              <span className="tabular text-xs text-muted-foreground">{(rotas[e.id] ?? []).length} paradas</span>
+              <span className="tabular text-xs text-muted-foreground">
+                {(rotas[e.id] ?? []).length} paradas
+              </span>
               {!e.ativa && <span className="text-[11px] text-muted-foreground">(inativa)</span>}
             </Label>
           ))}
@@ -98,7 +121,8 @@ export function DestinarDialog({
         {equipe && previa && (
           <div className="space-y-2 rounded-lg border bg-muted/40 p-3">
             <div className="text-xs font-medium text-muted-foreground">
-              Totais após destinar · fim previsto às <span className="tabular">{minParaHoraSafe(previa.depois.fimMin)}</span>
+              Totais após destinar · fim previsto às{" "}
+              <span className="tabular">{minParaHoraSafe(previa.depois.fimMin)}</span>
             </div>
             <MetricasEquipe equipe={equipe} m={previa.depois} />
             {violou && (
@@ -124,7 +148,11 @@ export function DestinarDialog({
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
-          <Button variant={violou ? "destructive" : "default"} onClick={confirmar} disabled={!equipe || !ids.length}>
+          <Button
+            variant={violou ? "destructive" : "default"}
+            onClick={confirmar}
+            disabled={!equipe || !ids.length}
+          >
             {violou ? "Confirmar mesmo assim" : "Confirmar"}
           </Button>
         </DialogFooter>

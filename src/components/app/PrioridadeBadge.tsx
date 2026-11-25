@@ -8,7 +8,13 @@ const estilos = {
   p4: "bg-p4 text-destructive-foreground",
 };
 
-export function PrioridadeBadge({ prioridade, className }: { prioridade: number; className?: string }) {
+export function PrioridadeBadge({
+  prioridade,
+  className,
+}: {
+  prioridade: number;
+  className?: string;
+}) {
   return (
     <span
       className={cn(
@@ -23,9 +29,22 @@ export function PrioridadeBadge({ prioridade, className }: { prioridade: number;
   );
 }
 
-export function EquipeChip({ nome, cor, className }: { nome: string; cor: string; className?: string }) {
+export function EquipeChip({
+  nome,
+  cor,
+  className,
+}: {
+  nome: string;
+  cor: string;
+  className?: string;
+}) {
   return (
-    <span className={cn("inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium", className)}>
+    <span
+      className={cn(
+        "inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium",
+        className,
+      )}
+    >
       <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ background: cor }} />
       <span className="truncate">{nome}</span>
     </span>

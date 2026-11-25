@@ -21,26 +21,64 @@ export function ConfigPopover() {
         <div className="font-display text-sm font-semibold">Cálculo de rotas</div>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
-            <Label htmlFor="cfg-fator" className="text-xs">Fator de correção</Label>
-            <Input id="cfg-fator" type="number" step={0.05} min={1} className="h-8 tabular" value={cfg.fatorCorrecao}
-              onChange={(e) => { const n = parseNumero(e.target.value); if (n && n > 0) setCfg({ fatorCorrecao: n }); }} />
+            <Label htmlFor="cfg-fator" className="text-xs">
+              Fator de correção
+            </Label>
+            <Input
+              id="cfg-fator"
+              type="number"
+              step={0.05}
+              min={1}
+              className="h-8 tabular"
+              value={cfg.fatorCorrecao}
+              onChange={(e) => {
+                const n = parseNumero(e.target.value);
+                if (n && n > 0) setCfg({ fatorCorrecao: n });
+              }}
+            />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="cfg-vel" className="text-xs">Velocidade (km/h)</Label>
-            <Input id="cfg-vel" type="number" min={5} className="h-8 tabular" value={cfg.velocidadeKmh}
-              onChange={(e) => { const n = parseNumero(e.target.value); if (n && n > 0) setCfg({ velocidadeKmh: n }); }} />
+            <Label htmlFor="cfg-vel" className="text-xs">
+              Velocidade (km/h)
+            </Label>
+            <Input
+              id="cfg-vel"
+              type="number"
+              min={5}
+              className="h-8 tabular"
+              value={cfg.velocidadeKmh}
+              onChange={(e) => {
+                const n = parseNumero(e.target.value);
+                if (n && n > 0) setCfg({ velocidadeKmh: n });
+              }}
+            />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="cfg-hora" className="text-xs">Horário inicial</Label>
-            <Input id="cfg-hora" type="time" className="h-8 tabular" value={cfg.horaInicio} onChange={(e) => e.target.value && setCfg({ horaInicio: e.target.value })} />
+            <Label htmlFor="cfg-hora" className="text-xs">
+              Horário inicial
+            </Label>
+            <Input
+              id="cfg-hora"
+              type="time"
+              className="h-8 tabular"
+              value={cfg.horaInicio}
+              onChange={(e) => e.target.value && setCfg({ horaInicio: e.target.value })}
+            />
           </div>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <Label htmlFor="cfg-retorno" className="text-xs font-normal">Contar volta à base</Label>
-          <Switch id="cfg-retorno" checked={cfg.retornarBase} onCheckedChange={(v) => setCfg({ retornarBase: v })} />
+          <Label htmlFor="cfg-retorno" className="text-xs font-normal">
+            Contar volta à base
+          </Label>
+          <Switch
+            id="cfg-retorno"
+            checked={cfg.retornarBase}
+            onCheckedChange={(v) => setCfg({ retornarBase: v })}
+          />
         </div>
         <p className="text-[11px] leading-relaxed text-muted-foreground">
-          Distância em linha reta (Haversine) × fator. Tempo de deslocamento estimado pela velocidade média.
+          Distância em linha reta (Haversine) × fator. Tempo de deslocamento estimado pela
+          velocidade média.
         </p>
       </PopoverContent>
     </Popover>

@@ -16,11 +16,19 @@ export function ImpressaoRoteiro() {
       <div className="mb-3 flex items-end justify-between border-b-2 border-foreground pb-2">
         <div>
           <div className="font-display text-xl font-bold">Roteiro · {r.equipe.nome}</div>
-          <div>Atendimento em {fmtDataIso(programacao.data)}{programacao.nome ? ` · ${programacao.nome}` : ""}</div>
+          <div>
+            Atendimento em {fmtDataIso(programacao.data)}
+            {programacao.nome ? ` · ${programacao.nome}` : ""}
+          </div>
         </div>
         <div className="text-right">
-          <div>{r.paradas.length} paradas · {m.servicos} serviços</div>
-          <div>{fmtKm(m.kmTotal)} · {fmtDuracao(m.tempoTotalMin)} · {minParaHoraSafe(m.inicioMin)}–{minParaHoraSafe(m.fimMin)}</div>
+          <div>
+            {r.paradas.length} paradas · {m.servicos} serviços
+          </div>
+          <div>
+            {fmtKm(m.kmTotal)} · {fmtDuracao(m.tempoTotalMin)} · {minParaHoraSafe(m.inicioMin)}–
+            {minParaHoraSafe(m.fimMin)}
+          </div>
         </div>
       </div>
       <table className="w-full border-collapse">
