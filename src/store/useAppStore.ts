@@ -15,6 +15,7 @@ import type { RequisitosServico } from "@/lib/scheduling/modelo";
 import { AJUSTES_VAZIOS, type AjustesViagem } from "@/lib/travel/ajustes";
 import { dataLocal, montarViagem, type MatrizDoDia } from "@/lib/travel/cliente";
 import type { Area } from "@/lib/travel/geometria";
+import type { PrevisaoDoDia } from "@/lib/weather/tipos";
 import { otimizarOrdem } from "@/lib/routing/optimize";
 import { atribuirManual } from "@/lib/routing/manual";
 
@@ -78,6 +79,13 @@ interface Estado {
   /** Matriz de viagem do último cálculo (não persistida; o cache de pares é persistido à parte). */
   matrizViagem: MatrizDoDia | null;
   cadastrosAberto: string | null;
+  /** Previsão do tempo do dia programado (não persistida; o servidor guarda o cache). */
+  previsaoClima: PrevisaoDoDia | null;
+  setPrevisaoClima: (p: PrevisaoDoDia | null) => void;
+  /** Visitas reagendadas por risco climático nesta programação (indicador). */
+  reagendadasClima: string[];
+  /** Aplica uma proposta de reagendamento por clima. */
+  aplicarReagendamentoClima: (rotas: Rotas, naoAtendidas: NaoAtendida[], ids: string[]) => void;
   /** Padrão informado pelo servidor (TRAVEL_PROVIDER), usado quando o planejador não escolheu. Não é persistido. */
   provedorPadraoServidor: "linha_reta" | "ors" | "osrm" | null;
   setProvedorPadraoServidor: (p: "linha_reta" | "ors" | "osrm") => void;
@@ -232,6 +240,23 @@ export const useAppStore = create<Estado>()(
       matrizViagem: null,
       cadastrosAberto: null,
       provedorPadraoServidor: null,
+      previsaoClima: null,
+      setPrevisaoClima: (previsaoClima) => set({ previsaoClima }),
+      reagendadasClima: [],
+      aplicarReagendamentoClima: (novas, naoAtendidas, ids) =>
+        set((s) => {
+          const rotas: Rotas = { ...s.rotas, ...novas };
+          const jaNao = new Set(s.naoAtendidas.map((n) => n.idEquipamento));
+          const atribuidas = new Set(Object.values(rotas).flat());
+          return {
+            rotas,
+            naoAtendidas: [
+              ...s.naoAtendidas.filter((n) => !atribuidas.has(n.idEquipamento)),
+              ...naoAtendidas.filter((n) => !jaNao.has(n.idEquipamento)),
+            ],
+            reagendadasClima: [...new Set([...s.reagendadasClima, ...ids])],
+          };
+        }),
       setProvedorPadraoServidor: (provedorPadraoServidor) => set({ provedorPadraoServidor }),
       desenhoArea: null,
 
@@ -453,6 +478,7 @@ export const useAppStore = create<Estado>()(
           opcaoAlternativa: null,
           selecao: [],
           equipes: s.equipes,
+          reagendadasClima: [],
         })),
       setImpressao: (impressao) => set({ impressao }),
     }),
@@ -495,6 +521,7 @@ export const useAppStore = create<Estado>()(
         filtros: s.filtros,
         ajustesViagem: s.ajustesViagem,
         requisitosTipo: s.requisitosTipo,
+        reagendadasClima: s.reagendadasClima,
       }),
     },
   ),

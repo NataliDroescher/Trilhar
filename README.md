@@ -133,6 +133,34 @@ docker compose up -d     # servidor em http://localhost:5000
 
 Depois, no `.env`: `OSRM_URL=http://localhost:5000` (e, se quiser como padrão, `TRAVEL_PROVIDER=osrm`).
 
+## Clima
+
+`WeatherProvider` (`src/lib/weather/`) devolve a previsão hora a hora por local. Primeiro
+provedor: **Open-Meteo** (sem chave), consultado pelo servidor.
+
+> ⚠️ **Uso comercial — resolver antes de cobrar clientes.** A API pública do Open-Meteo é
+> gratuita **apenas para uso não comercial** (~10.000 chamadas/dia, 5.000/hora, 600/minuto; cada
+> local conta como uma chamada). Opções: plano comercial (`OPEN_METEO_URL` =
+> `https://customer-api.open-meteo.com` e `OPEN_METEO_API_KEY`) ou instância própria do
+> Open-Meteo (open source). Trocar de provedor = implementar `WeatherProvider`.
+
+- **Cache por área e hora**: a previsão é guardada por célula (~11 km, `WEATHER_CELULA_GRAUS`) e
+  dia, com as 24 horas, em `.cache/clima/`. Dias futuros são renovados após `WEATHER_CACHE_HORAS`
+  (padrão 3 h); dias passados não expiram. Só são consultadas áreas com notas que têm limite
+  climático, e vários locais vão numa única requisição.
+- **Regra**: nota com limite climático só é agendada em horário cuja previsão respeite o limite.
+  O motor espera a melhora dentro do dia (respeitando janela e jornada); se não houver horário,
+  a nota fica sem atribuição com motivo "Restrição climática" e a hora/limite violado.
+  Sem previsão, segue a opção em Cadastros → Clima (padrão: permitir).
+- **Risco em notas já agendadas**: quando a previsão muda, "Roteiros por equipe" mostra as notas em
+  risco e propõe um reagendamento que só mexe nelas (as demais não mudam de equipe nem de ordem).
+  O planejador aplica ou descarta; as aplicadas contam como "reagendadas por clima".
+- **Evidência na execução**: o clima no local e momento da execução fica em
+  `dados/evidencias-clima.json` (servidor). Com horário (ex.: enviado pelo futuro app da equipe
+  via `registrarClimaExecucaoFn`) guarda a hora; só com a data (planilha) guarda o pior caso do
+  dia. A API cobre até ~3 meses para trás.
+- Dados de tempo: Open-Meteo.com (CC BY 4.0).
+
 ## Cadastros (botão "Cadastros" no cabeçalho)
 
 - **Equipes**: habilidades e níveis, início e duração da jornada, almoço, hora extra, raio, estoque.
@@ -140,6 +168,8 @@ Depois, no `.env`: `OSRM_URL=http://localhost:5000` (e, se quiser como padrão, 
 - **Tipos de serviço**: habilidades, materiais, limites climáticos e equipes simultâneas.
 - **Deslocamento**: provedor, folga de SLA, multiplicadores de horário, bloqueios/lentidões e
   zonas de risco. As áreas são desenhadas no mapa (círculo, polígono ou via) e aparecem nele.
+- **Clima**: provedor e aviso de uso não comercial, política sem previsão, previsão do dia e
+  registro do clima das notas executadas.
 
 ## Planilhas
 
@@ -168,9 +198,8 @@ Notas do mesmo equipamento com janelas que não se cruzam viram visitas separada
 - **Regras originais com distância real**: os perfis "Por prioridade" e "Por menor roteiro"
   usam o km da matriz e a velocidade média internamente; o resultado é depois validado com os
   tempos reais da matriz e os ajustes (o que violar sai e é reinserido onde couber).
-- **Clima**: a restrição existe, mas ainda não há provedor de previsão (Fase 4, Open-Meteo).
-  > ⚠️ O Open-Meteo é gratuito **apenas para uso não comercial** (~10.000 chamadas/dia).
-  > Antes de cobrar clientes, contratar o plano comercial ou hospedar instância própria.
+- **Clima**: previsão por área de ~11 km (não por endereço exato) e reagendamento só dentro do
+  mesmo dia; empurrar para outros dias é a Fase 7 (multi-dia).
 - Requisitos de notas do mesmo equipamento são somados numa visita só (união das
   habilidades); se nenhuma equipe tiver todas, a visita fica sem atribuição com o motivo.
 - Cadastros e programações salvas ficam no `localStorage` do navegador: limpar os dados do

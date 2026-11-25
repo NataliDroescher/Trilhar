@@ -1,6 +1,7 @@
 import type { LatLng, Parada } from "@/lib/domain/types";
 import { multiplicadorDuracao, type Contexto, type Recurso } from "./contexto";
 import type { Viagem } from "./modelo";
+import { limitesUltrapassados } from "./restricoes/clima";
 
 export interface PassoSimulado {
   visita: Parada;
@@ -79,7 +80,13 @@ export function simularRota(
     const partida = relogio;
     const base = ctx.viagem(atual, v, partida);
     const folga = ctx.folgaViagem?.(v) ?? 0;
-    const viagem = folga ? { ...base, min: base.min + folga, ajustes: [...(base.ajustes ?? []), `Folga de SLA (+${folga} min)`] } : base;
+    const viagem = folga
+      ? {
+          ...base,
+          min: base.min + folga,
+          ajustes: [...(base.ajustes ?? []), `Folga de SLA (+${folga} min)`],
+        }
+      : base;
     km += viagem.km;
     deslocamento += viagem.min;
     relogio += viagem.min;
@@ -88,6 +95,15 @@ export function simularRota(
     if (minimo > relogio) {
       espera += minimo - relogio;
       relogio = minimo;
+    }
+    // Nota com limite climático: espera o primeiro horário em que a previsão respeita o limite
+    // (dentro da janela, se houver). Sem previsão, não espera — a restrição CLIMA decide.
+    if (v.requisitos?.clima && ctx.clima) {
+      const bom = primeiroHorarioComClima(v, relogio, duracao, ctx);
+      if (bom !== null && bom > relogio) {
+        espera += bom - relogio;
+        relogio = bom;
+      }
     }
     const inicio = relogio;
     relogio += duracao;
@@ -132,4 +148,40 @@ export function simularRota(
     horaExtraMin: Math.max(0, trabalho - recurso.jornadaMin),
     servicos,
   };
+}
+
+/** Passo da busca por horário com clima bom. */
+const PASSO_CLIMA_MIN = 15;
+
+/**
+ * Primeiro início ≥ `desde` em que todas as horas previstas do serviço respeitam os limites
+ * climáticos da visita. Procura até o fim da janela da visita (ou 16 h à frente).
+ * Devolve null se não houver previsão ou se nenhum horário servir.
+ */
+export function primeiroHorarioComClima(
+  v: Parada,
+  desde: number,
+  duracao: number,
+  ctx: Contexto,
+): number | null {
+  const limites = v.requisitos?.clima;
+  if (!limites || !ctx.clima) return null;
+  const ate = v.janela
+    ? v.janela.ateConclusao
+      ? v.janela.fimMin - duracao
+      : v.janela.fimMin
+    : desde + 16 * 60;
+  for (
+    let t = desde;
+    t <= ate + 1e-9;
+    t =
+      t === desde
+        ? Math.ceil((desde + 1e-9) / PASSO_CLIMA_MIN) * PASSO_CLIMA_MIN
+        : t + PASSO_CLIMA_MIN
+  ) {
+    const previsao = ctx.clima(v, t, t + duracao);
+    if (!previsao) return null;
+    if (previsao.every((c) => limitesUltrapassados(limites, c).length === 0)) return t;
+  }
+  return null;
 }

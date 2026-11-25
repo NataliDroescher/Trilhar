@@ -1,4 +1,5 @@
 import { provedorOrs } from "@/lib/travel/provedores";
+import { env } from "./env";
 import { atualizarEnv, exigirAcessoLocal, mascarar } from "./configLocal";
 import {
   osrmResponde,
@@ -31,11 +32,11 @@ export async function statusConfigViagem(): Promise<StatusConfigViagem> {
   } catch {
     podeConfigurar = false;
   }
-  const url = process.env["OSRM_URL"]?.trim() || null;
+  const url = env("OSRM_URL") ?? null;
   return {
     ors: {
-      configurado: !!process.env["ORS_API_KEY"]?.trim(),
-      chave: mascarar(process.env["ORS_API_KEY"]?.trim()),
+      configurado: !!env("ORS_API_KEY"),
+      chave: mascarar(env("ORS_API_KEY")),
     },
     osrm: {
       url,
@@ -57,7 +58,7 @@ export async function salvarChaveOrs(chave: string): Promise<{ ok: true; minutos
     );
   const r = await provedorOrs({
     apiKey: c,
-    urlBase: process.env["ORS_URL_BASE"]?.trim() || undefined,
+    urlBase: env("ORS_URL_BASE"),
   }).calcular([pontosTeste[0]!], [pontosTeste[1]!]);
   const minutos = r.min[0]?.[0];
   if (minutos == null)

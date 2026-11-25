@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAppStore } from "@/store/useAppStore";
+import { Clima } from "./Clima";
 import { Deslocamento } from "./Deslocamento";
 import { EquipesRestricoes } from "./EquipesRestricoes";
 import { TiposServico } from "./TiposServico";
@@ -24,8 +25,8 @@ export function CadastrosDialog() {
         <DialogHeader>
           <DialogTitle>Cadastros</DialogTitle>
           <DialogDescription>
-            Restrições das equipes, requisitos dos serviços e ajustes de deslocamento usados pelo
-            motor de programação.
+            Restrições das equipes, requisitos dos serviços, deslocamento e clima usados pelo motor
+            de programação.
           </DialogDescription>
         </DialogHeader>
         <Tabs
@@ -33,10 +34,11 @@ export function CadastrosDialog() {
           onValueChange={abrir}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="equipes">Equipes</TabsTrigger>
             <TabsTrigger value="tipos">Tipos de serviço</TabsTrigger>
             <TabsTrigger value="deslocamento">Deslocamento</TabsTrigger>
+            <TabsTrigger value="clima">Clima</TabsTrigger>
           </TabsList>
           <div className="-mx-6 mt-3 min-h-0 flex-1 overflow-y-auto px-6 pb-1">
             <TabsContent value="equipes" className="mt-0">
@@ -47,6 +49,9 @@ export function CadastrosDialog() {
             </TabsContent>
             <TabsContent value="deslocamento" className="mt-0">
               <Deslocamento />
+            </TabsContent>
+            <TabsContent value="clima" className="mt-0">
+              <Clima />
             </TabsContent>
           </div>
         </Tabs>

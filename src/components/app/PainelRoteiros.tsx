@@ -48,6 +48,7 @@ import { provedorEfetivo, useAppStore } from "@/store/useAppStore";
 import { cn } from "@/lib/utils";
 import { MetricasEquipe } from "./MetricasEquipe";
 import { PrioridadeBadge } from "./PrioridadeBadge";
+import { RiscoClima } from "./RiscoClima";
 
 export function PainelRoteiros() {
   const roteiros = useRoteiros();
@@ -135,6 +136,7 @@ export function PainelRoteiros() {
           </DropdownMenu>
         </div>
       </div>
+      <RiscoClima />
       <div className="space-y-3 p-3">
         {visiveis.map((r) => (
           <CartaoEquipe key={r.equipe.id} roteiro={r} />

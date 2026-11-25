@@ -21,6 +21,9 @@ import { metricasDaRota } from "@/lib/scheduling/metricas";
 import { folgaPorSla } from "@/lib/travel/ajustes";
 import { dataLocal, montarViagem, obterMatriz } from "@/lib/travel/cliente";
 import { NOMES_PROVEDOR } from "@/lib/travel/tipos";
+import { carregarPrevisao } from "@/lib/weather/cliente";
+import { previsaoClimaFn } from "@/lib/weather/clima.functions";
+import { climaDaPrevisao } from "@/lib/weather/previsao";
 import { infoViagemFn, matrizViagemFn } from "@/lib/travel/viagem.functions";
 import { useContextoMotor, useParadas } from "@/hooks/useRoteiro";
 import { useAppStore, type OpcaoRoteirizacao } from "@/store/useAppStore";
@@ -104,6 +107,12 @@ export function AutoRoteirizarDialog({
       } else setMatrizViagem(null);
       const vd = montarViagem(matriz, cfg, s.ajustesViagem, dataLocal(s.programacao.data));
       const folgaViagem = folgaPorSla(s.ajustesViagem.folgaSla, new Date());
+      // Previsão do tempo do dia para as notas com limite climático (cache do servidor).
+      const previsao = await carregarPrevisao(paradas, s.programacao.data, s.previsaoClima, (p) =>
+        previsaoClimaFn({ data: p }),
+      ).catch(() => null);
+      if (previsao !== s.previsaoClima) s.setPrevisaoClima(previsao);
+      const clima = climaDaPrevisao(previsao);
       const executar = (id: string): OpcaoRoteirizacao & { tempoMs: number } => {
         const r = programar({
           paradas: candidatas,
@@ -113,6 +122,7 @@ export function AutoRoteirizarDialog({
           dist: vd.dist,
           viagem: vd.viagem,
           folgaViagem,
+          clima,
         });
         return { rotas: r.rotas, naoAtendidas: r.naoAtendidas, criterio: id, tempoMs: r.tempoMs };
       };

@@ -41,3 +41,6 @@ dist-ssr
 
 # Dados do OSRM (mapas baixados e pré-processados)
 docker/osrm/dados/
+
+# Dados gravados pelo app (evidências de clima, tempos reais)
+dados/

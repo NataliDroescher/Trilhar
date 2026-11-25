@@ -6,6 +6,7 @@ import { criarContexto } from "@/lib/scheduling/contexto";
 import { metricasDaRota } from "@/lib/scheduling/metricas";
 import { folgaPorSla } from "@/lib/travel/ajustes";
 import { dataLocal, montarViagem } from "@/lib/travel/cliente";
+import { climaDaPrevisao } from "@/lib/weather/previsao";
 import { mapaAtribuicao, useAppStore } from "@/store/useAppStore";
 
 /** Visitas do dataset com os requisitos cadastrados na tela aplicados. */
@@ -49,13 +50,15 @@ export function useContextoMotor() {
   const cfg = useAppStore((s) => s.cfg);
   const ajustes = useAppStore((s) => s.ajustesViagem);
   const vd = useViagemDoDia();
+  const previsao = useAppStore((s) => s.previsaoClima);
   return useMemo(
     () =>
       criarContexto(cfg, vd.dist, {
         viagem: vd.viagem,
+        clima: climaDaPrevisao(previsao),
         folgaViagem: folgaPorSla(ajustes.folgaSla, new Date()),
       }),
-    [cfg, vd, ajustes.folgaSla],
+    [cfg, vd, ajustes.folgaSla, previsao],
   );
 }
 

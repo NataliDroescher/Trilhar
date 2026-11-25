@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ARQUIVOS_ESPERADOS } from "@/lib/excel/normalize";
 import { useFonteDados } from "@/hooks/useFonteDados";
+import { useClimaDoDia } from "@/hooks/useClimaDoDia";
 import { useMatrizAutomatica } from "@/hooks/useMatrizAutomatica";
 import { useAppStore } from "@/store/useAppStore";
 import { Cabecalho } from "./Cabecalho";
@@ -29,6 +30,7 @@ export function Workspace() {
     void useAppStore.persist.rehydrate();
   }, []);
   useMatrizAutomatica();
+  useClimaDoDia();
 
   return (
     <TooltipProvider delayDuration={250}>
