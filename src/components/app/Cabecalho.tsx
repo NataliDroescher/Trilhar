@@ -1,6 +1,5 @@
 import { perfilPorId } from "@/lib/scheduling/perfis";
 import { useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -9,8 +8,6 @@ import {
   FileSpreadsheet,
   FolderOpen,
   FolderSearch,
-  LogIn,
-  LogOut,
   Moon,
   RefreshCw,
   Route,
@@ -38,13 +35,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { supabase } from "@/integrations/supabase/client";
 import { exportarExcel } from "@/lib/export/exportExcel";
 import { useFonteDados } from "@/hooks/useFonteDados";
 import { useParadasPorId, useRoteiros } from "@/hooks/useRoteiro";
 import { useTema } from "@/hooks/useTema";
 import { useAppStore } from "@/store/useAppStore";
-import { useAuthStore } from "@/store/useAuthStore";
 import { AutoRoteirizarDialog } from "./AutoRoteirizarDialog";
 import { EquipesEditor } from "./EquipesEditor";
 import { AbrirDialog, SalvarDialog } from "./ProgramacoesDialogs";
@@ -63,12 +58,9 @@ export function Cabecalho() {
   const alternarComparacao = useAppStore((s) => s.alternarComparacao);
   const cfg = useAppStore((s) => s.cfg);
   const novaProgramacao = useAppStore((s) => s.novaProgramacao);
-  const user = useAuthStore((s) => s.user);
-  const abrirLogin = useAuthStore((s) => s.abrirLogin);
   const { fonte, abrirPasta, usarExemplo, recarregar } = useFonteDados();
   const roteiros = useRoteiros();
   const porId = useParadasPorId();
-  const queryClient = useQueryClient();
   const { escuro, alternar } = useTema();
   const inputs = useRef<InputArquivosHandle>(null);
   const [auto, setAuto] = useState(false);
@@ -76,8 +68,6 @@ export function Cabecalho() {
   const [salvar, setSalvar] = useState(false);
   const [abrir, setAbrir] = useState(false);
   const avisos = diagnostico?.itens.filter((i) => i.severidade !== "info").length ?? 0;
-
-  const exigirLogin = (acao: () => void) => () => (user ? acao() : abrirLogin(true));
 
   const exportar = () => {
     if (!roteiros.some((r) => r.paradas.length)) {
@@ -92,13 +82,6 @@ export function Cabecalho() {
       nomeProgramacao: programacao.nome,
       dataProgramacao: programacao.data,
     });
-  };
-
-  const sair = async () => {
-    await queryClient.cancelQueries();
-    queryClient.clear();
-    await supabase.auth.signOut();
-    toast("Você saiu da conta");
   };
 
   return (
@@ -218,7 +201,7 @@ export function Cabecalho() {
         <Button
           variant="header"
           size="sm"
-          onClick={exigirLogin(() => setSalvar(true))}
+          onClick={() => setSalvar(true)}
           title="Salvar programação"
         >
           <Save className="h-4 w-4" /> <span className="hidden xl:inline">Salvar</span>
@@ -226,7 +209,7 @@ export function Cabecalho() {
         <Button
           variant="header"
           size="sm"
-          onClick={exigirLogin(() => setAbrir(true))}
+          onClick={() => setAbrir(true)}
           title="Abrir programação"
         >
           <FolderOpen className="h-4 w-4" /> <span className="hidden xl:inline">Abrir</span>
@@ -240,33 +223,9 @@ export function Cabecalho() {
         >
           {escuro ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </Button>
-        {user ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="header" size="icon" aria-label="Conta">
-                <span className="grid h-7 w-7 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-                  {(user.email ?? "?").slice(0, 1).toUpperCase()}
-                </span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel className="max-w-56 truncate text-xs font-normal text-muted-foreground">
-                {user.email}
-              </DropdownMenuLabel>
-              <DropdownMenuItem onClick={novaProgramacao}>
-                <FilePlus2 className="h-4 w-4" /> Nova programação
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={sair}>
-                <LogOut className="h-4 w-4" /> Sair
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : (
-          <Button variant="headerOutline" size="sm" onClick={() => abrirLogin(true)}>
-            <LogIn className="h-4 w-4" /> Entrar
-          </Button>
-        )}
+        <Button variant="header" size="icon" onClick={novaProgramacao} title="Nova programação" aria-label="Nova programação">
+          <FilePlus2 className="h-4 w-4" />
+        </Button>
       </div>
 
       <InputArquivos ref={inputs} />

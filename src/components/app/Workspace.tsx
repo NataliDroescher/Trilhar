@@ -10,7 +10,6 @@ import { Cabecalho } from "./Cabecalho";
 import { PainelNotas } from "./PainelNotas";
 import { PainelRoteiros } from "./PainelRoteiros";
 import { DiagnosticoDialog } from "./DiagnosticoDialog";
-import { AuthDialog } from "./AuthDialog";
 import { ImpressaoRoteiro } from "./ImpressaoRoteiro";
 import { InputArquivos, type InputArquivosHandle } from "./InputArquivos";
 
@@ -73,7 +72,6 @@ export function Workspace() {
           </main>
         </div>
         <DiagnosticoDialog />
-        <AuthDialog />
         <ImpressaoRoteiro />
       </div>
     </TooltipProvider>

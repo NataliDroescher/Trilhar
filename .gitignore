@@ -35,3 +35,6 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# Cache local de matrizes de viagem e cota do ORS
+.cache/
