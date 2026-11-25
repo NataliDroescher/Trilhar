@@ -10,11 +10,17 @@ objetivos suaves com pesos configuráveis.
 ```sh
 npm install
 cp .env.example .env   # opcional: chave do ORS / URL do OSRM
-npm run dev            # http://localhost:3000
+npm run local          # uso diário: gera a versão empacotada e abre em http://localhost:3000
+npm run dev            # desenvolvimento (recarrega ao editar o código)
 npm test               # testes (vitest)
-npm run build          # gera .output/ (servidor Node por padrão)
-node .output/server/index.mjs
 ```
+
+**Uso diário: prefira `npm run local`.** O modo `dev` carrega centenas de arquivos separados; se o
+Wi-Fi oscilar enquanto a página carrega, o navegador cancela os carregamentos (`ERR_NETWORK_CHANGED`)
+e a tela não abre. A versão empacotada carrega poucos arquivos, é mais rápida em máquinas com pouca
+memória e as fontes ficam dentro do projeto (sem Google Fonts). Depois de mudar o código, rode
+`npm run local` de novo. Sem internet, o app abre, mas o fundo do mapa (OpenStreetMap), as distâncias
+reais (ORS) e o clima ficam indisponíveis — o roteiro cai para linha reta.
 
 Variáveis de ambiente: veja [.env.example](.env.example). Nenhum segredo fica no código;
 o servidor lê o `.env` local ao iniciar. O alvo de deploy é definido por `NITRO_PRESET`
