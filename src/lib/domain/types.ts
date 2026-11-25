@@ -1,4 +1,5 @@
 /** Tipos de domínio do Roteirizador de Notas. */
+import type { Intervalo, JanelaTempo, RequisitosServico } from "@/lib/scheduling/modelo";
 
 export interface LatLng {
   lat: number;
@@ -22,6 +23,16 @@ export interface Nota {
   prioridade: number;
   prazoDias: number | null;
   tempoMin: number;
+  /** Requisitos do tipo de serviço (habilidades, materiais, clima, sincronismo). */
+  requisitos?: RequisitosServico;
+  /** Janela obrigatória (horário combinado / acesso ao local). */
+  janela?: JanelaTempo;
+  /** Horário preferido pelo cliente (objetivo suave). */
+  preferencia?: JanelaTempo;
+  /** IDs de notas que precisam terminar antes desta começar. */
+  dependeDe?: string[];
+  /** Prazo explícito da nota; se ausente, dataAbertura + prazoDias. */
+  dataLimite?: Date | null;
 }
 
 /** Nota já concluída/executada (vem da planilha de notas; não entra na roteirização). */
@@ -37,15 +48,29 @@ export interface NotaExecutada {
   lng: number | null;
 }
 
-/** Um ponto de parada = um equipamento com todas as suas notas pendentes válidas. */
+/**
+ * Um ponto de parada (visita) = um equipamento com suas notas pendentes válidas.
+ * Se as notas do mesmo equipamento tiverem janelas incompatíveis, o equipamento gera
+ * mais de uma visita, com id `ID_Equipamento#2`, `#3`…; `idEquipamento` aponta o equipamento.
+ */
 export interface Parada extends LatLng {
-  id: string; // ID_Equipamento
+  id: string; // ID_Equipamento (ou ID_Equipamento#n quando dividida)
+  idEquipamento?: string; // ausente = igual ao id
   descricao: string;
   endereco: string;
   notas: Nota[];
   prioridade: number; // maior prioridade (menor número) entre as notas
   tempoMin: number; // soma dos tempos de solução
   dataMaisAntiga: Date | null;
+  /** Requisitos combinados das notas (união das habilidades, soma dos materiais, clima mais restritivo). */
+  requisitos?: RequisitosServico;
+  /** Interseção das janelas das notas. */
+  janela?: JanelaTempo;
+  preferencia?: JanelaTempo;
+  /** IDs de visitas que precisam terminar antes. */
+  dependeDe?: string[];
+  /** Prazo (SLA) mais próximo entre as notas. */
+  prazo?: Date | null;
 }
 
 export interface EquipeFonte {
@@ -53,6 +78,18 @@ export interface EquipeFonte {
   nome: string;
   base: LatLng;
   jornadaHoras: number;
+  /** Código da habilidade → nível 1..5. */
+  habilidades?: Record<string, number>;
+  /** "HH:MM"; se ausente usa o horário de início da configuração. */
+  inicioJornada?: string;
+  almoco?: Intervalo;
+  /** Minutos de hora extra permitidos (0 = não permite). */
+  horaExtraMaxMin?: number;
+  raioMaxKm?: number;
+  /** Estoque de materiais. Ausente = estoque não controlado (não restringe). */
+  estoque?: Record<string, number>;
+  maxServicos?: number;
+  kmMax?: number;
 }
 
 export interface Equipe extends EquipeFonte {
@@ -68,6 +105,14 @@ export interface Configuracao {
   velocidadeKmh: number;
   horaInicio: string; // "08:00"
   retornarBase: boolean;
+  /** Perfil de programação (ver src/lib/scheduling/perfis.ts). */
+  perfilId?: string;
+  /** Pesos personalizados do perfil "otimizado" (sobrescrevem os padrões). */
+  pesos?: Partial<Record<string, number>>;
+  /** Multiplicador da duração do serviço por nível de proficiência da equipe (ex.: {1: 1.3, 3: 1, 5: 0.85}). */
+  multiplicadorNivel?: Record<number, number>;
+  /** O que fazer com nota sensível ao clima quando não há previsão disponível. */
+  climaSemPrevisao?: "permitir" | "bloquear";
 }
 
 export const CONFIG_PADRAO: Configuracao = {
@@ -75,13 +120,29 @@ export const CONFIG_PADRAO: Configuracao = {
   velocidadeKmh: 30,
   horaInicio: "08:00",
   retornarBase: false,
+  perfilId: "prioridade",
+  climaSemPrevisao: "permitir",
 };
 
-export type MotivoNaoAtendida = "Limite de KM" | "Limite de serviços" | "Jornada" | "Sem equipe disponível";
+export type MotivoNaoAtendida =
+  | "Limite de KM"
+  | "Limite de serviços"
+  | "Jornada"
+  | "Sem equipe disponível"
+  | "Habilidade/certificação"
+  | "Janela de horário"
+  | "Intervalo (almoço)"
+  | "Material indisponível"
+  | "Restrição climática"
+  | "Dependência pendente"
+  | "Fora do raio da equipe"
+  | "Exige mais de uma equipe";
 
 export interface NaoAtendida {
-  idEquipamento: string;
+  idEquipamento: string; // id da visita
   motivo: MotivoNaoAtendida;
+  /** Detalhe por equipe: por que cada uma não pôde receber a visita. */
+  detalhes?: string[];
 }
 
 /** Rota de uma equipe: lista ordenada de IDs de equipamento. */

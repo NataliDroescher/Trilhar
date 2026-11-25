@@ -9,6 +9,7 @@ import { provedorLinhaReta } from "@/lib/routing/distance";
 import { roteirizar } from "@/lib/routing/autoAssign";
 import { atribuirManual } from "@/lib/routing/manual";
 import { otimizarOrdem } from "@/lib/routing/optimize";
+import { programar } from "@/lib/scheduling";
 import { carregarExemplo, equipesExemplo } from "../helpers/exemplo";
 
 const { dataset } = carregarExemplo();
@@ -47,6 +48,26 @@ describe("caracterização das regras atuais (exemplo Porto Alegre)", () => {
   it("retorno à base altera a ordem de forma estável", () => {
     const r = roteirizar({ paradas: dataset.paradas, equipes: equipesExemplo(), fixas: {}, cfg: { ...cfg, retornarBase: true }, dist });
     expect(r).toMatchSnapshot();
+  });
+
+  for (const c of cenarios) {
+    for (const criterio of ["prioridade", "menor_roteiro"] as const) {
+      it(`motor novo, perfil ${criterio} = regra original · ${c.nome}`, () => {
+        const equipes = c.equipes();
+        const original = roteirizar({ paradas: dataset.paradas, equipes, fixas: {}, cfg, dist, criterio });
+        const novo = programar({ paradas: dataset.paradas, equipes, fixas: {}, cfg: { ...cfg, perfilId: criterio }, dist });
+        expect({ rotas: novo.rotas, naoAtendidas: novo.naoAtendidas }).toEqual(original);
+        expect(novo.alertas).toEqual([]);
+      });
+    }
+  }
+
+  it("motor novo com travadas = regra original", () => {
+    const equipes = equipesExemplo();
+    const fixas: Record<string, Parada[]> = { [equipes[0]!.id]: dataset.paradas.slice(0, 3) };
+    const original = roteirizar({ paradas: dataset.paradas.slice(3), equipes, fixas, cfg, dist });
+    const novo = programar({ paradas: dataset.paradas.slice(3), equipes, fixas, cfg, dist });
+    expect({ rotas: novo.rotas, naoAtendidas: novo.naoAtendidas }).toEqual(original);
   });
 
   it("otimizarOrdem e atribuirManual", () => {
