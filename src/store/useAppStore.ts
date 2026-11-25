@@ -1,0 +1,341 @@
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+import type { Diagnostico, Dataset } from "@/lib/excel/buildDataset";
+import {
+  CONFIG_PADRAO,
+  type Configuracao,
+  type Equipe,
+  type EquipeFonte,
+  type NaoAtendida,
+  type Parada,
+  type Rotas,
+} from "@/lib/domain/types";
+import { amanhaIso } from "@/lib/domain/format";
+import { provedorLinhaReta } from "@/lib/routing/distance";
+import { otimizarOrdem } from "@/lib/routing/optimize";
+import { atribuirManual } from "@/lib/routing/manual";
+
+export type FonteDados =
+  | { tipo: "pasta"; nome: string; handle: unknown }
+  | { tipo: "arquivos"; nome: string; files: File[] }
+  | { tipo: "exemplo"; nome: string };
+
+export interface Filtros {
+  prioridades: number[]; // 1,2,3,4 (4 = 4+)
+  tipo: string | null;
+  status: "todos" | "nao" | "sim";
+  busca: string;
+}
+
+export interface Programacao {
+  id: string | null;
+  nome: string;
+  data: string;
+}
+
+export type CriterioRoteirizacao = "prioridade" | "menor_roteiro";
+export interface OpcaoRoteirizacao {
+  rotas: Rotas;
+  naoAtendidas: NaoAtendida[];
+  criterio: CriterioRoteirizacao;
+}
+
+interface Estado {
+  dataset: Dataset | null;
+  diagnostico: Diagnostico | null;
+  fonte: FonteDados | null;
+  carregando: string | null;
+  diagnosticoAberto: boolean;
+
+  equipes: Equipe[];
+  rotas: Rotas;
+  travadas: Record<string, boolean>;
+  naoAtendidas: NaoAtendida[];
+  criterioAtivo: CriterioRoteirizacao | null;
+  opcaoAlternativa: OpcaoRoteirizacao | null;
+  selecao: string[];
+  filtros: Filtros;
+  cfg: Configuracao;
+  programacao: Programacao;
+  foco: { id: string; n: number } | null;
+  impressao: string | null;
+  abaLateral: "notas" | "roteiros";
+
+  setCarregando: (msg: string | null) => void;
+  setDados: (dataset: Dataset, diagnostico: Diagnostico, fonte: FonteDados) => void;
+  setDiagnosticoAberto: (v: boolean) => void;
+  setAbaLateral: (a: "notas" | "roteiros") => void;
+
+  adicionarEquipe: (e: Omit<Equipe, "cor"> & { cor?: number }) => void;
+  atualizarEquipe: (id: string, patch: Partial<Equipe>) => void;
+  removerEquipe: (id: string) => void;
+
+  alternarSelecao: (id: string) => void;
+  definirSelecao: (ids: string[]) => void;
+  adicionarSelecao: (ids: string[]) => void;
+  limparSelecao: () => void;
+  focar: (id: string) => void;
+
+  atribuir: (ids: string[], equipeId: string) => void;
+  removerAtribuicao: (ids: string[]) => void;
+  reordenar: (equipeId: string, ordem: string[]) => void;
+  otimizarEquipe: (equipeId: string) => void;
+  alternarTrava: (id: string) => void;
+  travarEquipe: (equipeId: string, travar: boolean) => void;
+  aplicarRoteirizacao: (rotas: Rotas, naoAtendidas: NaoAtendida[]) => void;
+  aplicarComparacao: (ativa: OpcaoRoteirizacao, alternativa: OpcaoRoteirizacao) => void;
+  alternarComparacao: () => void;
+  limparRotas: (somenteNaoTravadas: boolean) => void;
+
+  setFiltros: (patch: Partial<Filtros>) => void;
+  setCfg: (patch: Partial<Configuracao>) => void;
+  setProgramacao: (patch: Partial<Programacao>) => void;
+  carregarProgramacao: (p: {
+    programacao: Programacao;
+    cfg: Configuracao;
+    equipes: Equipe[];
+    rotas: Rotas;
+    travadas: Record<string, boolean>;
+    naoAtendidas: NaoAtendida[];
+  }) => void;
+  novaProgramacao: () => void;
+  setImpressao: (id: string | null) => void;
+}
+
+export const PADRAO_EQUIPE = { maxServicos: 10, kmMax: 120 };
+
+function proximaCor(equipes: Equipe[]): number {
+  const usadas = new Set(equipes.map((e) => e.cor));
+  for (let c = 1; c <= 8; c++) if (!usadas.has(c)) return c;
+  return (equipes.length % 8) + 1;
+}
+
+function mesclarEquipes(atuais: Equipe[], fonte: EquipeFonte[]): Equipe[] {
+  const lista = [...atuais];
+  for (const f of fonte) {
+    const i = lista.findIndex((e) => e.id === f.id);
+    if (i >= 0) {
+      const atual = lista[i]!;
+      if (!atual.manual) lista[i] = { ...atual, nome: f.nome, base: f.base };
+    } else {
+      lista.push({ ...f, ...PADRAO_EQUIPE, ativa: true, manual: false, cor: proximaCor(lista) });
+    }
+  }
+  return lista;
+}
+
+function mapaParadas(dataset: Dataset | null): Map<string, Parada> {
+  return new Map((dataset?.paradas ?? []).map((p) => [p.id, p]));
+}
+
+function semIds(rotas: Rotas, ids: Set<string>): Rotas {
+  const r: Rotas = {};
+  for (const [k, v] of Object.entries(rotas)) r[k] = v.filter((id) => !ids.has(id));
+  return r;
+}
+
+export const useAppStore = create<Estado>()(
+  persist(
+    (set, get) => ({
+      dataset: null,
+      diagnostico: null,
+      fonte: null,
+      carregando: null,
+      diagnosticoAberto: false,
+      equipes: [],
+      rotas: {},
+      travadas: {},
+      naoAtendidas: [],
+      criterioAtivo: null,
+      opcaoAlternativa: null,
+      selecao: [],
+      filtros: { prioridades: [], tipo: null, status: "todos", busca: "" },
+      cfg: CONFIG_PADRAO,
+      programacao: { id: null, nome: "", data: amanhaIso() },
+      foco: null,
+      impressao: null,
+      abaLateral: "notas",
+
+      setCarregando: (carregando) => set({ carregando }),
+      setDados: (dataset, diagnostico, fonte) =>
+        set((s) => {
+          const ids = new Set(dataset.paradas.map((p) => p.id));
+          return {
+            dataset,
+            diagnostico,
+            fonte,
+            equipes: mesclarEquipes(s.equipes, dataset.equipesFonte),
+            selecao: s.selecao.filter((id) => ids.has(id)),
+          };
+        }),
+      setDiagnosticoAberto: (diagnosticoAberto) => set({ diagnosticoAberto }),
+      setAbaLateral: (abaLateral) => set({ abaLateral }),
+
+      adicionarEquipe: (e) =>
+        set((s) => ({ equipes: [...s.equipes, { ...e, cor: e.cor ?? proximaCor(s.equipes) } as Equipe] })),
+      atualizarEquipe: (id, patch) =>
+        set((s) => ({ equipes: s.equipes.map((e) => (e.id === id ? { ...e, ...patch } : e)) })),
+      removerEquipe: (id) =>
+        set((s) => {
+          const rotas = { ...s.rotas };
+          const liberados = rotas[id] ?? [];
+          delete rotas[id];
+          const travadas = { ...s.travadas };
+          liberados.forEach((x) => delete travadas[x]);
+          return { equipes: s.equipes.filter((e) => e.id !== id), rotas, travadas };
+        }),
+
+      alternarSelecao: (id) =>
+        set((s) => ({ selecao: s.selecao.includes(id) ? s.selecao.filter((x) => x !== id) : [...s.selecao, id] })),
+      definirSelecao: (ids) => set({ selecao: [...new Set(ids)] }),
+      adicionarSelecao: (ids) => set((s) => ({ selecao: [...new Set([...s.selecao, ...ids])] })),
+      limparSelecao: () => set({ selecao: [] }),
+      focar: (id) => set((s) => ({ foco: { id, n: (s.foco?.n ?? 0) + 1 } })),
+
+      atribuir: (ids, equipeId) => {
+        const s = get();
+        const equipe = s.equipes.find((e) => e.id === equipeId);
+        if (!equipe) return;
+        const dist = provedorLinhaReta(s.cfg.fatorCorrecao).distanciaKm;
+        const rotas = atribuirManual(s.rotas, ids, equipe, mapaParadas(s.dataset), s.cfg, dist);
+        const conjunto = new Set(ids);
+        const travadas = { ...s.travadas };
+        ids.forEach((id) => (travadas[id] = true));
+        set({
+          rotas,
+          travadas,
+          naoAtendidas: s.naoAtendidas.filter((n) => !conjunto.has(n.idEquipamento)),
+        });
+      },
+      removerAtribuicao: (ids) =>
+        set((s) => {
+          const conjunto = new Set(ids);
+          const travadas = { ...s.travadas };
+          ids.forEach((id) => delete travadas[id]);
+          return { rotas: semIds(s.rotas, conjunto), travadas };
+        }),
+      reordenar: (equipeId, ordem) => set((s) => ({ rotas: { ...s.rotas, [equipeId]: ordem } })),
+      otimizarEquipe: (equipeId) => {
+        const s = get();
+        const equipe = s.equipes.find((e) => e.id === equipeId);
+        if (!equipe) return;
+        const paradas = mapaParadas(s.dataset);
+        const dist = provedorLinhaReta(s.cfg.fatorCorrecao).distanciaKm;
+        const lista = (s.rotas[equipeId] ?? []).map((id) => paradas.get(id)).filter((p): p is Parada => !!p);
+        set({
+          rotas: { ...s.rotas, [equipeId]: otimizarOrdem(equipe.base, lista, dist, s.cfg.retornarBase).map((p) => p.id) },
+        });
+      },
+      alternarTrava: (id) =>
+        set((s) => {
+          const travadas = { ...s.travadas };
+          if (travadas[id]) delete travadas[id];
+          else travadas[id] = true;
+          return { travadas };
+        }),
+      travarEquipe: (equipeId, travar) =>
+        set((s) => {
+          const travadas = { ...s.travadas };
+          (s.rotas[equipeId] ?? []).forEach((id) => {
+            if (travar) travadas[id] = true;
+            else delete travadas[id];
+          });
+          return { travadas };
+        }),
+      aplicarRoteirizacao: (novas, naoAtendidas) =>
+        set((s) => {
+          const rotas: Rotas = {};
+          // Mantém travadas de equipes que não participaram da roteirização
+          for (const [eq, ids] of Object.entries(s.rotas)) {
+            if (!(eq in novas)) {
+              const fixas = ids.filter((id) => s.travadas[id]);
+              if (fixas.length) rotas[eq] = fixas;
+            }
+          }
+          Object.assign(rotas, novas);
+          return { rotas, naoAtendidas, abaLateral: "roteiros" };
+        }),
+      limparRotas: (somenteNaoTravadas) =>
+        set((s) => {
+          if (!somenteNaoTravadas) return { rotas: {}, travadas: {}, naoAtendidas: [], criterioAtivo: null, opcaoAlternativa: null };
+          const rotas: Rotas = {};
+          for (const [eq, ids] of Object.entries(s.rotas)) rotas[eq] = ids.filter((id) => s.travadas[id]);
+          return { rotas, naoAtendidas: [] };
+        }),
+
+      setFiltros: (patch) => set((s) => ({ filtros: { ...s.filtros, ...patch } })),
+      aplicarComparacao: (ativa, alternativa) => set((s) => {
+        const rotas: Rotas = {};
+        for (const [eq, ids] of Object.entries(s.rotas)) if (!(eq in ativa.rotas)) {
+          const fixas = ids.filter((id) => s.travadas[id]);
+          if (fixas.length) rotas[eq] = fixas;
+        }
+        Object.assign(rotas, ativa.rotas);
+        return { rotas, naoAtendidas: ativa.naoAtendidas, criterioAtivo: ativa.criterio, opcaoAlternativa: alternativa, abaLateral: "roteiros" };
+      }),
+      alternarComparacao: () => set((s) => {
+        if (!s.opcaoAlternativa || !s.criterioAtivo) return {};
+        const atual: OpcaoRoteirizacao = { rotas: s.rotas, naoAtendidas: s.naoAtendidas, criterio: s.criterioAtivo };
+        const prox = s.opcaoAlternativa;
+        const rotas: Rotas = {};
+        for (const [eq, ids] of Object.entries(s.rotas)) if (!(eq in prox.rotas)) {
+          const fixas = ids.filter((id) => s.travadas[id]);
+          if (fixas.length) rotas[eq] = fixas;
+        }
+        Object.assign(rotas, prox.rotas);
+        return { rotas, naoAtendidas: prox.naoAtendidas, criterioAtivo: prox.criterio, opcaoAlternativa: atual };
+      }),
+      setCfg: (patch) => set((s) => ({ cfg: { ...s.cfg, ...patch } })),
+      setProgramacao: (patch) => set((s) => ({ programacao: { ...s.programacao, ...patch } })),
+      carregarProgramacao: (p) =>
+        set({
+          programacao: p.programacao,
+          cfg: p.cfg,
+          equipes: p.equipes,
+          rotas: p.rotas,
+          travadas: p.travadas,
+          naoAtendidas: p.naoAtendidas,
+          criterioAtivo: null,
+          opcaoAlternativa: null,
+          selecao: [],
+          abaLateral: "roteiros",
+        }),
+      novaProgramacao: () =>
+        set((s) => ({
+          programacao: { id: null, nome: "", data: amanhaIso() },
+          rotas: {},
+          travadas: {},
+          naoAtendidas: [],
+          criterioAtivo: null,
+          opcaoAlternativa: null,
+          selecao: [],
+          equipes: s.equipes,
+        })),
+      setImpressao: (impressao) => set({ impressao }),
+    }),
+    {
+      name: "roteirizador-notas:rascunho",
+      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      skipHydration: true,
+      partialize: (s) => ({
+        equipes: s.equipes,
+        rotas: s.rotas,
+        travadas: s.travadas,
+        naoAtendidas: s.naoAtendidas,
+        criterioAtivo: s.criterioAtivo,
+        opcaoAlternativa: s.opcaoAlternativa,
+        cfg: s.cfg,
+        programacao: s.programacao,
+        filtros: s.filtros,
+      }),
+    },
+  ),
+);
+
+/** Mapa equipamento → equipe atribuída. */
+export function mapaAtribuicao(rotas: Rotas): Map<string, { equipeId: string; ordem: number }> {
+  const m = new Map<string, { equipeId: string; ordem: number }>();
+  for (const [eq, ids] of Object.entries(rotas)) ids.forEach((id, i) => m.set(id, { equipeId: eq, ordem: i + 1 }));
+  return m;
+}

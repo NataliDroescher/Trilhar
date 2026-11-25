@@ -1,0 +1,442 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type * as Leaflet from "leaflet";
+import { Layers, Maximize2, MousePointer2, Pentagon, SquareDashed } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { Equipe, Parada } from "@/lib/domain/types";
+import { classePrioridade, corEquipe, fmtData, fmtDuracao, resolverCor } from "@/lib/domain/format";
+import { useAtribuicoes } from "@/hooks/useRoteiro";
+import { useAppStore } from "@/store/useAppStore";
+import { useParadasFiltradas } from "@/hooks/useParadasFiltradas";
+import { cn } from "@/lib/utils";
+
+type Modo = "nenhum" | "retangulo" | "poligono";
+
+const esc = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+function htmlPopup(p: Parada, equipe: Equipe | undefined, ordem: number | undefined) {
+  const notas = p.notas
+    .map(
+      (n) => `<div class="popup-nota py-1.5">
+        <div style="display:flex;justify-content:space-between;gap:8px"><b class="tabular">${esc(n.id)}</b>
+        <span class="tabular" style="color:var(--color-muted-foreground)">P${n.prioridade} · ${fmtDuracao(n.tempoMin)}</span></div>
+        <div>${esc(n.tipoServico)}</div>
+        <div style="color:var(--color-muted-foreground);font-size:11px">Aberta em ${fmtData(n.dataAbertura)}</div>
+      </div>`,
+    )
+    .join("");
+  const eq = equipe
+    ? `<div style="margin-top:8px;display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:3px;background:${corEquipe(equipe.cor)}"></span><b>${esc(equipe.nome)}</b>${ordem ? ` · parada ${ordem}` : ""}</div>`
+    : `<div style="margin-top:8px;color:var(--color-muted-foreground)">Sem equipe atribuída</div>`;
+  return `<div style="min-width:220px;max-width:280px">
+    <div style="font:700 13px var(--font-display)">${esc(p.id)} <span style="font-weight:500;color:var(--color-muted-foreground)">${esc(p.descricao)}</span></div>
+    <div style="color:var(--color-muted-foreground);margin:2px 0 6px">${esc(p.endereco || "Endereço não informado")}</div>
+    <div style="display:flex;gap:10px;font-size:11.5px;margin-bottom:4px"><span>Prioridade <b>${p.prioridade}</b></span><span>Tempo <b>${fmtDuracao(p.tempoMin)}</b></span><span>Notas <b>${p.notas.length}</b></span></div>
+    ${notas}${eq}
+    <button data-acao="selecionar" data-id="${esc(p.id)}" style="margin-top:10px;width:100%;padding:6px 8px;border-radius:6px;background:var(--color-primary);color:var(--color-primary-foreground);font-weight:600;font-size:12px">Selecionar / desmarcar</button>
+  </div>`;
+}
+
+function pontoNoPoligono(pt: { lat: number; lng: number }, poly: { lat: number; lng: number }[]) {
+  let dentro = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i]!.lng, yi = poly[i]!.lat, xj = poly[j]!.lng, yj = poly[j]!.lat;
+    if (yi > pt.lat !== yj > pt.lat && pt.lng < ((xj - xi) * (pt.lat - yi)) / (yj - yi) + xi) dentro = !dentro;
+  }
+  return dentro;
+}
+
+export default function MapaNotas() {
+  const container = useRef<HTMLDivElement>(null);
+  const LRef = useRef<typeof Leaflet | null>(null);
+  const mapRef = useRef<Leaflet.Map | null>(null);
+  const pontosRef = useRef<Leaflet.FeatureGroup | null>(null);
+  const rotasRef = useRef<Leaflet.LayerGroup | null>(null);
+  const marcadores = useRef(new Map<string, Leaflet.Marker>());
+  const ajustouRef = useRef<unknown>(null);
+  const [pronto, setPronto] = useState(false);
+  const [modo, setModo] = useState<Modo>("nenhum");
+  const [agrupar, setAgrupar] = useState(true);
+  const [tema, setTema] = useState(0);
+
+  const paradas = useParadasFiltradas();
+  const atrib = useAtribuicoes();
+  const selecao = useAppStore((s) => s.selecao);
+  const equipes = useAppStore((s) => s.equipes);
+  const rotas = useAppStore((s) => s.rotas);
+  const cfg = useAppStore((s) => s.cfg);
+  const dataset = useAppStore((s) => s.dataset);
+  const foco = useAppStore((s) => s.foco);
+  const selSet = useMemo(() => new Set(selecao), [selecao]);
+  const equipesPorId = useMemo(() => new Map(equipes.map((e) => [e.id, e])), [equipes]);
+  const paradasRef = useRef(paradas);
+  paradasRef.current = paradas;
+
+  // Inicialização do mapa
+  useEffect(() => {
+    let cancelado = false;
+    (async () => {
+      const L = (await import("leaflet")).default;
+      (window as unknown as { L: typeof Leaflet }).L = L;
+      await import("leaflet.markercluster");
+      if (cancelado || !container.current) return;
+      LRef.current = L;
+      const map = L.map(container.current, { zoomControl: false, preferCanvas: false, boxZoom: false }).setView(
+        [-30.0346, -51.2177],
+        12,
+      );
+      L.control.zoom({ position: "bottomright" }).addTo(map);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      }).addTo(map);
+      rotasRef.current = L.layerGroup().addTo(map);
+      mapRef.current = map;
+      map.getContainer().addEventListener("click", (ev) => {
+        const alvo = (ev.target as HTMLElement).closest<HTMLElement>("[data-acao='selecionar']");
+        const idAlvo = alvo?.dataset["id"];
+        if (idAlvo) {
+          useAppStore.getState().alternarSelecao(idAlvo);
+          map.closePopup();
+        }
+      });
+      setPronto(true);
+    })();
+    const obs = new MutationObserver(() => setTema((t) => t + 1));
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => {
+      cancelado = true;
+      obs.disconnect();
+      mapRef.current?.remove();
+      mapRef.current = null;
+    };
+  }, []);
+
+  // Marcadores
+  useEffect(() => {
+    const L = LRef.current;
+    const map = mapRef.current;
+    if (!pronto || !L || !map) return;
+    pontosRef.current?.remove();
+    const grupo: Leaflet.FeatureGroup = agrupar
+      ? L.markerClusterGroup({
+          showCoverageOnHover: false,
+          maxClusterRadius: 45,
+          disableClusteringAtZoom: 16,
+          spiderfyOnMaxZoom: true,
+          iconCreateFunction: (cluster) => {
+            const filhos = cluster.getAllChildMarkers();
+            const melhor = Math.min(...filhos.map((m) => (m.options as { prioridade?: number }).prioridade ?? 9));
+            const n = cluster.getChildCount();
+            const tam = n < 10 ? 34 : n < 50 ? 40 : 46;
+            return L.divIcon({
+              html: `<div class="cluster-pin" style="width:${tam}px;height:${tam}px;--cluster-ring:var(--priority-${Math.min(4, melhor)})">${n}</div>`,
+              className: "",
+              iconSize: [tam, tam],
+            });
+          },
+        })
+      : L.featureGroup();
+    marcadores.current.clear();
+    for (const p of paradas) {
+      const a = atrib.get(p.id);
+      const eq = a ? equipesPorId.get(a.equipeId) : undefined;
+      const classes = ["pin", classePrioridade(p.prioridade), eq ? "atribuido" : "", selSet.has(p.id) ? "selecionado" : ""].join(" ");
+      const conteudo = a ? `<span class="pin-ordem">${a.ordem}</span>` : "";
+      const contagem = p.notas.length > 1 ? `<span class="pin-count">${p.notas.length}</span>` : "";
+      const tam = eq ? 30 : 26;
+      const icon = L.divIcon({
+        html: `<div class="${classes}" style="${eq ? `--pin-team:${corEquipe(eq.cor)}` : ""}">${conteudo}${contagem}</div>`,
+        className: "",
+        iconSize: [tam, tam],
+        iconAnchor: [tam / 2, tam / 2],
+        popupAnchor: [0, -tam / 2],
+      });
+      const m = L.marker([p.lat, p.lng], { icon, prioridade: p.prioridade, keyboard: false } as Leaflet.MarkerOptions);
+      m.on("click", (ev: Leaflet.LeafletMouseEvent) => {
+        const oe = ev.originalEvent;
+        if (oe.ctrlKey || oe.shiftKey || oe.metaKey) {
+          useAppStore.getState().alternarSelecao(p.id);
+          return;
+        }
+        const at = atrib.get(p.id);
+        L.popup({ maxWidth: 300 })
+          .setLatLng([p.lat, p.lng])
+          .setContent(htmlPopup(p, at ? equipesPorId.get(at.equipeId) : undefined, at?.ordem))
+          .openOn(map);
+      });
+      marcadores.current.set(p.id, m);
+      grupo.addLayer(m);
+    }
+    for (const n of dataset?.executadas ?? []) {
+      if (n.lat == null || n.lng == null) continue;
+      const icon = L.divIcon({ html: `<div class="pin executada" title="Nota executada">✓</div>`, className: "", iconSize: [24, 24], iconAnchor: [12, 12] });
+      grupo.addLayer(L.marker([n.lat, n.lng], { icon, prioridade: 9, keyboard: false } as Leaflet.MarkerOptions));
+    }
+    grupo.addTo(map);
+    pontosRef.current = grupo;
+    if (ajustouRef.current !== dataset && paradas.length) {
+      ajustouRef.current = dataset;
+      map.fitBounds(L.latLngBounds(paradas.map((p) => [p.lat, p.lng] as [number, number])).pad(0.08));
+    }
+  }, [pronto, paradas, atrib, selSet, equipesPorId, agrupar, dataset]);
+
+  // Rotas e bases
+  useEffect(() => {
+    const L = LRef.current;
+    const camada = rotasRef.current;
+    if (!pronto || !L || !camada) return;
+    camada.clearLayers();
+    const porId = new Map((dataset?.paradas ?? []).map((p) => [p.id, p]));
+    for (const e of equipes) {
+      const cor = resolverCor(corEquipe(e.cor));
+      const ids = rotas[e.id] ?? [];
+      if (!e.ativa && !ids.length) continue;
+      const pts = ids.map((id) => porId.get(id)).filter((p): p is Parada => !!p);
+      if (pts.length) {
+        const linha: [number, number][] = [[e.base.lat, e.base.lng], ...pts.map((p) => [p.lat, p.lng] as [number, number])];
+        L.polyline(linha, { color: cor, weight: 4, opacity: 1, lineJoin: "round", className: "rota-equipe" }).addTo(camada);
+        for (let i = 0; i < linha.length - 1; i++) {
+          const a = linha[i]!, b = linha[i + 1]!;
+          const angulo = Math.atan2(a[0] - b[0], b[1] - a[1]) * 180 / Math.PI;
+          L.marker([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], {
+            interactive: false,
+            icon: L.divIcon({ html: `<span class="rota-seta" style="--arrow-color:${cor};transform:rotate(${angulo}deg)">➤</span>`, className: "", iconSize: [20, 20], iconAnchor: [10, 10] }),
+          }).addTo(camada);
+        }
+        if (cfg.retornarBase) {
+          const u = pts[pts.length - 1]!;
+          const angulo = Math.atan2(u.lat - e.base.lat, e.base.lng - u.lng) * 180 / Math.PI;
+          L.marker([(u.lat + e.base.lat) / 2, (u.lng + e.base.lng) / 2], {
+            interactive: false,
+            icon: L.divIcon({ html: `<span class="rota-seta" style="--arrow-color:${cor};transform:rotate(${angulo}deg)">➤</span>`, className: "", iconSize: [20, 20], iconAnchor: [10, 10] }),
+          }).addTo(camada);
+          L.polyline(
+            [
+              [u.lat, u.lng],
+              [e.base.lat, e.base.lng],
+            ],
+            { color: cor, weight: 3, opacity: 0.9, dashArray: "6 8", className: "rota-equipe" },
+          ).addTo(camada);
+        }
+      }
+      L.marker([e.base.lat, e.base.lng], {
+        icon: L.divIcon({
+          html: `<div class="pin-base" style="--pin-team:${corEquipe(e.cor)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></div>`,
+          className: "",
+          iconSize: [30, 30],
+          iconAnchor: [15, 15],
+        }),
+        zIndexOffset: 1000,
+      })
+        .bindTooltip(`Base · ${e.nome}`, { direction: "top", offset: [0, -14] })
+        .addTo(camada);
+    }
+  }, [pronto, equipes, rotas, dataset, cfg.retornarBase, tema]);
+
+  // Foco a partir da lista
+  useEffect(() => {
+    const map = mapRef.current;
+    const L = LRef.current;
+    if (!foco || !map || !L) return;
+    const m = marcadores.current.get(foco.id);
+    if (!m) return;
+    const abrir = () => m.fire("click", { originalEvent: new MouseEvent("click"), latlng: m.getLatLng() });
+    const g = pontosRef.current as Leaflet.MarkerClusterGroup | null;
+    if (g && "zoomToShowLayer" in g) g.zoomToShowLayer(m, () => { map.panTo(m.getLatLng()); abrir(); });
+    else {
+      map.setView(m.getLatLng(), Math.max(map.getZoom(), 15));
+      abrir();
+    }
+  }, [foco]);
+
+  // Desenho de retângulo / polígono
+  useEffect(() => {
+    const L = LRef.current;
+    const map = mapRef.current;
+    if (!L || !map || modo === "nenhum") return;
+    map.dragging.disable();
+    map.doubleClickZoom.disable();
+    let forma: Leaflet.Rectangle | Leaflet.Polyline | null = null;
+    let inicio: Leaflet.LatLng | null = null;
+    const vertices: Leaflet.LatLng[] = [];
+    const corSel = resolverCor("var(--signal)");
+
+    const finalizar = (filtro: (p: Parada) => boolean) => {
+      const ids = paradasRef.current.filter(filtro).map((p) => p.id);
+      if (ids.length) useAppStore.getState().adicionarSelecao(ids);
+      forma?.remove();
+      setModo("nenhum");
+    };
+
+    const down = (e: Leaflet.LeafletMouseEvent) => {
+      if (modo !== "retangulo") return;
+      inicio = e.latlng;
+      forma = L.rectangle(L.latLngBounds(e.latlng, e.latlng), { color: corSel, weight: 2, dashArray: "5 5", fillOpacity: 0.12 }).addTo(map);
+    };
+    const move = (e: Leaflet.LeafletMouseEvent) => {
+      if (modo === "retangulo" && inicio && forma) (forma as Leaflet.Rectangle).setBounds(L.latLngBounds(inicio, e.latlng));
+      if (modo === "poligono" && vertices.length && forma) (forma as Leaflet.Polyline).setLatLngs([...vertices, e.latlng]);
+    };
+    const up = () => {
+      if (modo !== "retangulo" || !inicio || !forma) return;
+      const b = (forma as Leaflet.Rectangle).getBounds();
+      inicio = null;
+      finalizar((p) => b.contains([p.lat, p.lng]));
+    };
+    const click = (e: Leaflet.LeafletMouseEvent) => {
+      if (modo !== "poligono") return;
+      vertices.push(e.latlng);
+      if (!forma) forma = L.polyline(vertices, { color: corSel, weight: 2, dashArray: "5 5" }).addTo(map);
+      else (forma as Leaflet.Polyline).setLatLngs(vertices);
+    };
+    const dbl = () => {
+      if (modo !== "poligono" || vertices.length < 3) return;
+      const poly = vertices.map((v) => ({ lat: v.lat, lng: v.lng }));
+      finalizar((p) => pontoNoPoligono(p, poly));
+    };
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        forma?.remove();
+        setModo("nenhum");
+      }
+    };
+    map.on("mousedown", down);
+    map.on("mousemove", move);
+    map.on("mouseup", up);
+    map.on("click", click);
+    map.on("dblclick", dbl);
+    window.addEventListener("keydown", tecla);
+    return () => {
+      map.off("mousedown", down);
+      map.off("mousemove", move);
+      map.off("mouseup", up);
+      map.off("click", click);
+      map.off("dblclick", dbl);
+      window.removeEventListener("keydown", tecla);
+      forma?.remove();
+      map.dragging.enable();
+      map.doubleClickZoom.enable();
+    };
+  }, [modo]);
+
+  const ajustar = () => {
+    const L = LRef.current;
+    const map = mapRef.current;
+    if (!L || !map || !paradas.length) return;
+    map.fitBounds(L.latLngBounds(paradas.map((p) => [p.lat, p.lng] as [number, number])).pad(0.08));
+  };
+
+  const BotaoModo = ({ m, icon: Icon, label }: { m: Modo; icon: typeof Pentagon; label: string }) => (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          size="icon"
+          variant={modo === m ? "default" : "ghost"}
+          className="h-8 w-8"
+          aria-label={label}
+          aria-pressed={modo === m}
+          onClick={() => setModo(modo === m ? "nenhum" : m)}
+        >
+          <Icon className="h-4 w-4" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="left">{label}</TooltipContent>
+    </Tooltip>
+  );
+
+  return (
+    <div className={cn("mapa-root relative isolate z-0 h-full w-full", modo !== "nenhum" && "modo-desenho")}>
+      <div ref={container} className="absolute inset-0" />
+
+      <div className="mapa-controle-escuro absolute right-3 top-3 z-[500] flex flex-col gap-1 rounded-lg border p-1 shadow-panel">
+        <BotaoModo m="nenhum" icon={MousePointer2} label="Navegar (Ctrl/Shift + clique seleciona)" />
+        <BotaoModo m="retangulo" icon={SquareDashed} label="Selecionar por retângulo" />
+        <BotaoModo m="poligono" icon={Pentagon} label="Selecionar por polígono (duplo clique fecha)" />
+        <div className="mx-1 my-0.5 h-px bg-border" />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button size="icon" variant={agrupar ? "secondary" : "ghost"} className="h-8 w-8" aria-label="Agrupar marcadores" aria-pressed={agrupar} onClick={() => setAgrupar((v) => !v)}>
+              <Layers className="h-4 w-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="left">{agrupar ? "Desagrupar marcadores" : "Agrupar marcadores"}</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Ajustar à tela" onClick={ajustar}>
+              <Maximize2 className="h-4 w-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="left">Ajustar à tela</TooltipContent>
+        </Tooltip>
+      </div>
+
+      {modo !== "nenhum" && (
+        <div className="absolute left-1/2 top-3 z-[500] -translate-x-1/2 rounded-full bg-header px-4 py-1.5 text-xs font-medium text-header-foreground shadow-float">
+          {modo === "retangulo"
+            ? "Arraste para desenhar o retângulo · Esc cancela"
+            : "Clique para marcar os vértices · duplo clique fecha · Esc cancela"}
+        </div>
+      )}
+
+      <Legenda equipes={equipes.filter((e) => e.ativa || (rotas[e.id]?.length ?? 0) > 0)} />
+    </div>
+  );
+}
+
+function Legenda({ equipes }: { equipes: Equipe[] }) {
+  const [aberta, setAberta] = useState(false);
+  useEffect(() => setAberta(window.innerWidth >= 768), []);
+  if (!aberta)
+    return (
+      <button
+        className="mapa-controle-escuro absolute bottom-3 left-3 z-[500] flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold shadow-panel"
+        onClick={() => setAberta(true)}
+      >
+        <span className="flex -space-x-1">
+          <span className="h-3 w-3 rounded-full bg-p1 ring-2 ring-card" />
+          <span className="h-3 w-3 rounded-full bg-p2 ring-2 ring-card" />
+          <span className="h-3 w-3 rounded-full bg-p3 ring-2 ring-card" />
+          <span className="h-3 w-3 rounded-full bg-p4 ring-2 ring-card" />
+        </span>
+        Legenda
+      </button>
+    );
+  const itens = [
+    { c: "bg-p1", t: "Prioridade 1" },
+    { c: "bg-p2", t: "Prioridade 2" },
+    { c: "bg-p3", t: "Prioridade 3" },
+    { c: "bg-p4", t: "Demais" },
+  ];
+  return (
+    <div className="mapa-controle-escuro absolute bottom-3 left-3 z-[500] max-w-[260px] rounded-lg border p-3 text-xs shadow-panel backdrop-blur">
+      <button className="mb-1.5 flex w-full items-center justify-between font-display text-[11px] font-semibold uppercase tracking-wider text-muted-foreground" onClick={() => setAberta(false)} aria-label="Recolher legenda">
+        Legenda <span aria-hidden>–</span>
+      </button>
+      <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+        {itens.map((i) => (
+          <div key={i.t} className="flex items-center gap-1.5">
+            <span className={cn("h-3 w-3 rounded-full ring-2 ring-card", i.c)} />
+            {i.t}
+          </div>
+        ))}
+      </div>
+      {equipes.length > 0 && (
+        <>
+          <div className="my-2 h-px bg-border" />
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+            {equipes.map((e) => (
+              <div key={e.id} className="flex min-w-0 items-center gap-1.5">
+                <span className="h-3 w-3 shrink-0 rounded-[3px]" style={{ background: corEquipe(e.cor) }} />
+                <span className="truncate">{e.nome}</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-1.5 text-[10.5px] text-muted-foreground">Borda = equipe · número = ordem de visita</div>
+        </>
+      )}
+    </div>
+  );
+}
