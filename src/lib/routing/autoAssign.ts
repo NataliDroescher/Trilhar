@@ -1,4 +1,12 @@
-import type { Configuracao, Equipe, LatLng, MotivoNaoAtendida, NaoAtendida, Parada, Rotas } from "@/lib/domain/types";
+import {
+  raioEfetivoKm,
+  type Configuracao,
+  type Equipe,
+  type MotivoNaoAtendida,
+  type NaoAtendida,
+  type Parada,
+  type Rotas,
+} from "@/lib/domain/types";
 import { compararDatas } from "@/lib/excel/buildDataset";
 import type { DistanciaFn } from "./distance";
 import { calcularMetricas, contarServicos, temViolacao } from "./metrics";
@@ -14,6 +22,11 @@ export interface EntradaRoteirizacao {
   cfg: Configuracao;
   dist: DistanciaFn;
   criterio?: "prioridade" | "menor_roteiro";
+  /**
+   * Região de cada nota (nota → equipe), vinda da divisão em regiões convexas
+   * (src/lib/scheduling/regioes.ts). Com ela, a nota só pode ir para a dona da região.
+   */
+  regiao?: ReadonlyMap<string, string> | undefined;
 }
 
 export interface ResultadoRoteirizacao {
@@ -23,56 +36,11 @@ export interface ResultadoRoteirizacao {
 
 export function ordenarPorPrioridade(paradas: Parada[]): Parada[] {
   return [...paradas].sort(
-    (a, b) => a.prioridade - b.prioridade || compararDatas(a.dataMaisAntiga, b.dataMaisAntiga) || a.id.localeCompare(b.id),
+    (a, b) =>
+      a.prioridade - b.prioridade ||
+      compararDatas(a.dataMaisAntiga, b.dataMaisAntiga) ||
+      a.id.localeCompare(b.id),
   );
-}
-
-/** K-means geográfico, com centros iniciais nas bases das equipes. */
-export function clusterizar(
-  paradas: Parada[],
-  equipes: Equipe[],
-  fixas: Record<string, Parada[]>,
-  dist: DistanciaFn,
-  iteracoes = 12,
-): Record<string, LatLng> {
-  const centros: Record<string, LatLng> = {};
-  for (const e of equipes) centros[e.id] = { ...e.base };
-  for (let it = 0; it < iteracoes; it++) {
-    const grupos = new Map<string, Parada[]>();
-    for (const e of equipes) grupos.set(e.id, [...(fixas[e.id] ?? [])]);
-    for (const p of paradas) {
-      let melhor = equipes[0]!.id;
-      let melhorD = Infinity;
-      for (const e of equipes) {
-        const d = dist(p, centros[e.id] ?? e.base);
-        if (d < melhorD) {
-          melhorD = d;
-          melhor = e.id;
-        }
-      }
-      grupos.get(melhor)!.push(p);
-    }
-    let moveu = false;
-    for (const e of equipes) {
-      const g = grupos.get(e.id) ?? [];
-      const anterior = centros[e.id] ?? e.base;
-      // a base "puxa" o centro, para a equipe não se afastar demais de onde parte
-      let wTot = Math.max(1, g.length * 0.3);
-      let lat = e.base.lat * wTot;
-      let lng = e.base.lng * wTot;
-      for (const p of g) {
-        const w = 1;
-        lat += p.lat * w;
-        lng += p.lng * w;
-        wTot += w;
-      }
-      const novo = { lat: lat / wTot, lng: lng / wTot };
-      if (Math.abs(novo.lat - anterior.lat) > 1e-7 || Math.abs(novo.lng - anterior.lng) > 1e-7) moveu = true;
-      centros[e.id] = novo;
-    }
-    if (!moveu) break;
-  }
-  return centros;
 }
 
 interface Tentativa {
@@ -89,7 +57,8 @@ export function tentarInserir(
   cfg: Configuracao,
   dist: DistanciaFn,
 ): Tentativa {
-  if (contarServicos(rota) + parada.notas.length > equipe.maxServicos) return { ok: false, motivo: "Limite de serviços" };
+  if (contarServicos(rota) + parada.notas.length > equipe.maxServicos)
+    return { ok: false, motivo: "Limite de serviços" };
   let melhor: Parada[] | null = null;
   let melhorKm = Infinity;
   let falhaKm = false;
@@ -111,73 +80,116 @@ export function tentarInserir(
     }
   }
   if (melhor) return { ok: true, rota: melhor };
-  return { ok: false, motivo: falhaKm && !falhaJornada ? "Limite de KM" : falhaJornada ? "Jornada" : "Limite de KM" };
+  return {
+    ok: false,
+    motivo: falhaKm && !falhaJornada ? "Limite de KM" : falhaJornada ? "Jornada" : "Limite de KM",
+  };
 }
 
+/**
+ * Distribuição das regras originais ("prioridade" e "menor roteiro"):
+ * 1. as notas entram por prioridade (P1 primeiro) — a prioridade decide quem entra quando falta
+ *    capacidade;
+ * 2. com `regiao` (o normal), a nota só pode ir para a equipe dona da região convexa em que
+ *    ela está — é o que garante rotas sem cruzamento; se essa equipe não comporta (jornada,
+ *    serviços, KM), a nota fica pendente com o motivo. Sem `regiao`, vai para a base mais
+ *    próxima que comporte. Sempre dentro do raio máximo (cfg.raioMaxBaseKm / raio da equipe);
+ * 3. a ordem de visita é o menor trajeto (sem zigue-zague por prioridade).
+ */
 export function roteirizar(entrada: EntradaRoteirizacao): ResultadoRoteirizacao {
   const { equipes, fixas, cfg, dist } = entrada;
   const candidatas = ordenarPorPrioridade(entrada.paradas);
   if (!equipes.length) {
     return {
       rotas: {},
-      naoAtendidas: candidatas.map((p) => ({ idEquipamento: p.id, motivo: "Sem equipe disponível" as const })),
+      naoAtendidas: candidatas.map((p) => ({
+        idEquipamento: p.id,
+        motivo: "Sem equipe disponível" as const,
+      })),
     };
   }
 
-  const centros = clusterizar(candidatas, equipes, fixas, dist);
   const rotas = new Map<string, Parada[]>();
   for (const e of equipes) rotas.set(e.id, [...(fixas[e.id] ?? [])]);
   const rotaDe = (id: string) => rotas.get(id) ?? [];
+  const raios = new Map(equipes.map((e) => [e.id, raioEfetivoKm(e, cfg)]));
 
-  const ordemEquipes = (p: Parada) =>
-    [...equipes].sort((a, b) => dist(p, centros[a.id] ?? a.base) - dist(p, centros[b.id] ?? b.base));
+  /** Equipes que podem receber a nota (da região dela e dentro do raio), da base mais próxima para a mais longe. */
+  const elegiveis = (p: Parada) =>
+    equipes
+      .filter((e) => {
+        const dona = entrada.regiao?.get(p.id);
+        return dona === undefined || dona === e.id;
+      })
+      .map((e) => ({ e, d: dist(e.base, p) }))
+      .filter(({ e, d }) => {
+        const r = raios.get(e.id);
+        return r === undefined || d <= r + 1e-9;
+      })
+      .sort((a, b) => a.d - b.d || a.e.id.localeCompare(b.e.id));
 
-  const pendentes: { parada: Parada; motivo: MotivoNaoAtendida }[] = [];
-  const menorRoteiro = entrada.criterio === "menor_roteiro";
-  const ordemDistribuicao = menorRoteiro ? (() => {
-    const grupos = new Map(equipes.map((e) => [e.id, [] as Parada[]]));
-    for (const p of candidatas) {
-      const e = ordemEquipes(p)[0]!;
-      grupos.get(e.id)!.push(p);
-    }
-    return equipes.flatMap((e) => grupos.get(e.id)!.sort((a, b) => a.prioridade - b.prioridade || compararDatas(a.dataMaisAntiga, b.dataMaisAntiga) || a.id.localeCompare(b.id)));
-  })() : candidatas;
-  for (const p of ordemDistribuicao) {
+  const foraDoRaio = (p: Parada): NaoAtendida => {
+    const [perto] = equipes.map((e) => ({ e, d: dist(e.base, p) })).sort((a, b) => a.d - b.d);
+    const r = perto ? raios.get(perto.e.id) : undefined;
+    return {
+      idEquipamento: p.id,
+      motivo: "Fora do raio de todas as equipes",
+      detalhes: perto
+        ? [
+            `Base mais próxima: ${perto.e.nome} a ${perto.d.toFixed(1)} km${r !== undefined ? ` (máximo ${r} km)` : ""}`,
+          ]
+        : [],
+    };
+  };
+
+  const tentarEquipes = (
+    p: Parada,
+  ): { ok: true } | { ok: false; motivo: MotivoNaoAtendida; detalhes: string[] } => {
+    const detalhes: string[] = [];
     let motivo: MotivoNaoAtendida | null = null;
-    let inserida = false;
-    for (const e of ordemEquipes(p)) {
+    for (const { e, d } of elegiveis(p)) {
       const t = tentarInserir(e, rotaDe(e.id), p, cfg, dist);
       if (t.ok && t.rota) {
         rotas.set(e.id, t.rota);
-        inserida = true;
-        break;
+        return { ok: true };
       }
       motivo ??= t.motivo ?? "Limite de KM";
+      detalhes.push(`${e.nome} (base a ${d.toFixed(1)} km): ${t.motivo ?? "Limite de KM"}`);
     }
-    if (!inserida) pendentes.push({ parada: p, motivo: motivo ?? "Sem equipe disponível" });
+    return { ok: false, motivo: motivo ?? "Sem equipe disponível", detalhes };
+  };
+
+  const naoAtendidas: NaoAtendida[] = [];
+  const pendentes: Parada[] = [];
+  // "Menor roteiro": as notas mais perto de uma base entram primeiro; a prioridade desempata.
+  const ordem =
+    entrada.criterio === "menor_roteiro"
+      ? candidatas
+          .map((p, i) => ({ p, i, d: elegiveis(p)[0]?.d ?? Infinity }))
+          .sort((a, b) => a.d - b.d || a.i - b.i)
+          .map((x) => x.p)
+      : candidatas;
+  for (const p of ordem) {
+    if (!elegiveis(p).length) {
+      naoAtendidas.push(foraDoRaio(p));
+      continue;
+    }
+    if (!tentarEquipes(p).ok) pendentes.push(p);
   }
 
-  // Otimiza a ordem de cada equipe (vizinho mais próximo + 2-opt) mantendo os limites.
+  // Ordem de visita: menor trajeto (vizinho mais próximo + 2-opt), mantendo os limites.
   for (const e of equipes) {
-    const otimizada = otimizarOrdem(e.base, rotaDe(e.id), dist, cfg.retornarBase, menorRoteiro);
+    const otimizada = otimizarOrdem(e.base, rotaDe(e.id), dist, cfg.retornarBase, false);
     const m = calcularMetricas(e, otimizada, cfg, dist);
     const mAtual = calcularMetricas(e, rotaDe(e.id), cfg, dist);
     if (!temViolacao(m) || temViolacao(mAtual)) rotas.set(e.id, otimizada);
   }
 
   // Segunda passada: a otimização pode ter liberado KM/tempo.
-  const naoAtendidas: NaoAtendida[] = [];
-  for (const { parada, motivo } of pendentes) {
-    let inserida = false;
-    for (const e of ordemEquipes(parada)) {
-      const t = tentarInserir(e, rotaDe(e.id), parada, cfg, dist);
-      if (t.ok && t.rota) {
-        rotas.set(e.id, t.rota);
-        inserida = true;
-        break;
-      }
-    }
-    if (!inserida) naoAtendidas.push({ idEquipamento: parada.id, motivo });
+  for (const p of pendentes) {
+    const t = tentarEquipes(p);
+    // Motivo da equipe mais próxima; o detalhe lista cada equipe do raio e por que não comportou.
+    if (!t.ok) naoAtendidas.push({ idEquipamento: p.id, motivo: t.motivo, detalhes: t.detalhes });
   }
 
   const resultado: Rotas = {};

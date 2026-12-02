@@ -1,4 +1,10 @@
-import type { Configuracao, Equipe, LatLng, Parada } from "@/lib/domain/types";
+import {
+  raioEfetivoKm,
+  type Configuracao,
+  type Equipe,
+  type LatLng,
+  type Parada,
+} from "@/lib/domain/types";
 import type { DistanciaFn } from "@/lib/routing/distance";
 import { horaParaMin } from "@/lib/routing/metrics";
 import type { CondicaoClimatica, Intervalo, ViagemFn } from "./modelo";
@@ -40,6 +46,11 @@ export interface Contexto {
   dataPlano: Date;
   /** Equipe de cada visita no plano já combinado (estabilidade ao reotimizar). */
   planoAnterior?: ReadonlyMap<string, string> | undefined;
+  /**
+   * Região (convexa) de cada visita: a única equipe que pode atendê-la, para que rotas de
+   * equipes diferentes não se cruzem (ver regioes.ts). Ausente = qualquer equipe.
+   */
+  regiao?: ReadonlyMap<string, string> | undefined;
 }
 
 /** Viagem a velocidade constante a partir de uma função de distância (comportamento atual). */
@@ -61,6 +72,7 @@ export function criarContexto(
     agora?: Date | undefined;
     dataPlano?: Date | undefined;
     planoAnterior?: ReadonlyMap<string, string> | undefined;
+    regiao?: ReadonlyMap<string, string> | undefined;
   } = {},
 ): Contexto {
   return {
@@ -72,6 +84,7 @@ export function criarContexto(
     agora: extra.agora ?? new Date(),
     dataPlano: extra.dataPlano ?? new Date(new Date().setHours(0, 0, 0, 0)),
     planoAnterior: extra.planoAnterior,
+    regiao: extra.regiao,
   };
 }
 
@@ -85,7 +98,7 @@ export function criarRecurso(equipe: Equipe, cfg: Configuracao): Recurso {
     almoco: equipe.almoco,
     habilidades: equipe.habilidades ?? {},
     estoque: equipe.estoque,
-    raioMaxKm: equipe.raioMaxKm,
+    raioMaxKm: raioEfetivoKm(equipe, cfg),
     reservaMin:
       (equipe.jornadaHoras * 60 * Math.min(50, Math.max(0, cfg.reservaUrgenciaPct ?? 0))) / 100,
   };

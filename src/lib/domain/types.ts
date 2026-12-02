@@ -1,4 +1,4 @@
-/** Tipos de domínio do Roteirizador de Notas. */
+/** Tipos de domínio do Trilhar. */
 import type { Intervalo, JanelaTempo, RequisitosServico } from "@/lib/scheduling/modelo";
 
 export interface LatLng {
@@ -129,6 +129,43 @@ export interface Configuracao {
   reservaUrgenciaPct?: number;
   /** Provedor de tempo de viagem: linha_reta | ors | osrm. */
   provedorViagem?: "linha_reta" | "ors" | "osrm";
+  /**
+   * Tempo para montar a cena (sinalização, aterramento, acesso), somado UMA vez por visita ao
+   * equipamento, não importa quantas notas ele tenha. Ausente/0 = sem preparo.
+   */
+  tempoPreparoMin?: number;
+  /**
+   * @deprecated Rotas de equipes diferentes nunca se cruzam (regra rígida, sempre ligada).
+   * Mantido só para ler configurações antigas salvas no navegador.
+   */
+  evitarCruzamentos?: boolean;
+  /**
+   * Critério de equilíbrio de carga ao dividir as notas em regiões (uma por equipe):
+   * quantidade de notas, tempo estimado (serviço + preparo) ou distância até a base.
+   * Padrão: "tempo".
+   */
+  criterioCarga?: "notas" | "tempo" | "distancia";
+  /** Desvio de carga aceito entre as regiões, em % do alvo de cada equipe. Padrão 15. */
+  toleranciaCargaPct?: number;
+  /** Máximo de tentativas de reparo de cruzamentos (linha reta e ruas). Padrão 50. */
+  maxIteracoesReparo?: number;
+  /**
+   * Distância máxima (km, só ida) da base da equipe até o equipamento. Por estrada quando há
+   * matriz de rotas; senão linha reta × fator de correção. Além disso a equipe não recebe a
+   * nota. 0/ausente = sem limite. O raio da planilha (por equipe) vale se for menor.
+   */
+  raioMaxBaseKm?: number;
+}
+
+/** Raio efetivo da equipe: o menor entre o da planilha e o geral da configuração (undefined = sem limite). */
+export function raioEfetivoKm(
+  equipe: Pick<EquipeFonte, "raioMaxKm">,
+  cfg: Pick<Configuracao, "raioMaxBaseKm">,
+): number | undefined {
+  const lim = [equipe.raioMaxKm, cfg.raioMaxBaseKm].filter(
+    (x): x is number => typeof x === "number" && Number.isFinite(x) && x > 0,
+  );
+  return lim.length ? Math.min(...lim) : undefined;
 }
 
 export const CONFIG_PADRAO: Configuracao = {
@@ -138,6 +175,11 @@ export const CONFIG_PADRAO: Configuracao = {
   retornarBase: false,
   perfilId: "prioridade",
   climaSemPrevisao: "permitir",
+  tempoPreparoMin: 20,
+  raioMaxBaseKm: 90,
+  criterioCarga: "tempo",
+  toleranciaCargaPct: 15,
+  maxIteracoesReparo: 50,
 };
 
 export type MotivoNaoAtendida =
@@ -153,7 +195,10 @@ export type MotivoNaoAtendida =
   | "Dependência pendente"
   | "Fora do raio da equipe"
   | "Exige mais de uma equipe"
-  | "Acesso bloqueado";
+  | "Acesso bloqueado"
+  | "Cruzaria outra rota"
+  | "Fora do raio de todas as equipes"
+  | "Fora do raio da equipe da região";
 
 export interface NaoAtendida {
   idEquipamento: string; // id da visita

@@ -1,6 +1,11 @@
-# Roteirizador de Notas
+<p align="center"><img src="public/marca/trilhar-logo.png" alt="Trilhar" width="280"></p>
 
-SaaS de programação de notas de serviço (ordens de serviço) para equipes de campo.
+# Trilhar
+
+**Mais controle. Mais fluxo. Mais resultado.**
+
+
+Trilhar é um SaaS de programação de notas de serviço (ordens de serviço) para equipes de campo.
 Trata a programação como um problema de roteirização de técnicos com janelas de tempo
 (Technician Routing and Scheduling Problem): restrições duras que nunca são violadas e
 objetivos suaves com pesos configuráveis.
@@ -62,7 +67,8 @@ por equipe (ex.: "Equipe Alfa: falta ELETRICA nível 3 (tem 2)").
 | MATERIAL | Estoque da equipe cobre os materiais da rota (estoque não informado = não controlado) |
 | CLIMA | Previsão respeita os limites do serviço (sem previsão: `climaSemPrevisao`, padrão "permitir") |
 | DEPENDENCIA | Nota B só começa depois que A termina (mesmo em equipes diferentes) |
-| RAIO | Distância da base ≤ raio máximo da equipe |
+| RAIO | Distância da base ≤ raio máximo da equipe (padrão 90 km, só ida) |
+| REGIAO | A nota só vai para a equipe dona da região em que está (rotas sem cruzamento, ver abaixo) |
 | KM / SERVICOS | Limites de KM e de serviços por equipe |
 | ACESSO | Destino dentro de um bloqueio cadastrado, no horário da viagem |
 | SINCRONISMO | Notas que exigem 2+ equipes ficam para atribuição manual (modelo pronto; motor na Fase 7) |
@@ -81,8 +87,39 @@ na tela, e perfis por cliente podem ser validados com `esquemaPerfil`).
 | Por menor roteiro | Regra original + validação das restrições novas |
 | Otimizado (pesos) | Inserção por arrependimento (regret-2) + busca local |
 
-Os dois perfis originais produzem **exatamente** o mesmo resultado de antes quando as
-planilhas não têm as colunas novas — garantido por `src/test/lib/legado.snapshot.test.ts`.
+Desde 2026-12-01 os três perfis trabalham dentro das regiões descritas abaixo; o resultado do
+motor foi regravado em `src/test/lib/legado.snapshot.test.ts` (a distribuição original por base
+mais próxima continua congelada lá, só como referência).
+
+### Rotas de equipes diferentes nunca se cruzam (regra rígida)
+
+Vale no modo linha reta e no modo rota pelas ruas, acima do equilíbrio de carga e da distância
+total. Qualquer equipe pode atender qualquer local (dentro do raio máximo).
+
+1. **Divisão em regiões convexas** (`regioes.ts`). Se a rota de cada equipe (base + paradas)
+   fica dentro de uma região convexa só dela, as rotas não se cruzam.
+   - Bases diferentes: **diagrama de potência** — a nota vai para a base que minimiza
+     dist² − peso. Os pesos são ajustados até equilibrar a carga (critério e tolerância em
+     Configurações), sem a base de uma equipe sair da própria região. Nota na região de uma
+     equipe que não a alcança (raio): a fronteira de uma vizinha que alcança é ampliada; se não
+     der, fica "sem equipe" com o motivo.
+   - Mesma base: **sweep angular** — fatias contíguas por ângulo, cortando no maior vazio entre
+     notas, cada setor com menos de 180°. Notas no mesmo ângulo ou endereço ficam juntas.
+2. **Rotas**: cada perfil monta as rotas com cada nota só na equipe da sua região; a ordem de
+   visita usa a heurística atual + 2-opt (prioridades e janelas continuam valendo).
+3. **Validação final** (`semCruzamento.ts`): teste de orientação com colineares; desfaz
+   auto-cruzamentos (2-opt), repara contatos entre equipes (2-opt* e troca de parada) e tenta
+   encaixar notas sem equipe em outra equipe só se não criar contato. O que sobrar vira
+   **conflito** — erro claro com equipes, notas e o ponto marcado no mapa; nunca em silêncio.
+   Encostar só no ponto da base comum não conta.
+4. **Modo ruas** (`cruzamentoRuas.ts`): depois de programar, as polilinhas reais são comparadas.
+   Cruzamento é proibido (tenta: mover a nota da fronteira, reordenar, deslocar a fronteira e
+   regerar só as duas rotas); trecho compartilhado na mesma rua é permitido e listado.
+
+No mapa, o botão **Regiões das equipes** mostra a área de cada equipe; o aviso de conflito aparece
+sozinho quando há cruzamento. Parâmetros em Configurações: critério de equilíbrio (tempo, notas,
+distância), tolerância (padrão 15%), raio máximo (padrão 90 km) e máximo de tentativas de reparo
+(padrão 50).
 
 ### Robustez do roteiro
 
@@ -102,9 +139,10 @@ planilhas não têm as colunas novas — garantido por `src/test/lib/legado.snap
   trajeto. Nunca passa da jornada nem de outra restrição dura: o que não cabe sai (a menos
   prioritária primeiro), tenta outra equipe e, se não couber, fica sem atribuição com o motivo.
 - **Roteirizar uma região marcada no mapa** (`roteirizarRegiao.ts`): marque com retângulo, polígono
-  ou Ctrl+clique e use "Roteirizar seleção" na barra do mapa — sem escolher equipes. Os equipamentos
-  vão para as equipes ativas mais próximas, da maior para a menor prioridade (P1 primeiro), sem passar
-  da jornada; o que já estava roteirizado é mantido. O resultado entra como **prévia**: edite se
+  ou Ctrl+clique e use "Roteirizar seleção" na barra do mapa. Escolha quantas equipes atendem
+  (padrão: todas as ativas; com K, ficam as K que mais alcançam a seleção). Os equipamentos são
+  divididos em regiões (rotas sem cruzar), da maior para a menor prioridade (P1 primeiro), sem
+  passar da jornada; o que já estava roteirizado é mantido e o plano inteiro é conferido. O resultado entra como **prévia**: edite se
   precisar e **Confirmar**, ou **Descartar** para voltar exatamente ao plano anterior.
 - **Atribuição manual fora dos limites**: atribuir, mover ou reordenar à mão pode passar da jornada,
   KM, serviços ou outra restrição — o sistema deixa, mas avisa (aviso na tela e destaque no cartão
@@ -239,3 +277,11 @@ Notas do mesmo equipamento com janelas que não se cruzam viram visitas separada
 - Cadastros e programações salvas ficam no `localStorage` do navegador: limpar os dados do
   navegador apaga tudo. A troca por banco é a próxima decisão de infraestrutura.
 - Atribuição obrigatória "© OpenStreetMap contributors" onde houver mapa/rotas.
+
+## Identidade visual
+
+Logo e símbolo em `public/marca/` (`trilhar-logo.png`, `trilhar-simbolo.png`); ícones do navegador e
+do app em `public/` (`favicon.ico`, `favicon-32.png`, `apple-touch-icon.png`, `icon-192.png`,
+`icon-512.png`, `site.webmanifest`). Cores: azul-marinho `#052546`, verde-azulado `#0B96A6`, verde
+`#2EAD6B` (tokens `--header`, `--primary`, `--signal` em `src/styles.css`). As cores de prioridade e de
+equipe no mapa não mudam com a marca.

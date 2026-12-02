@@ -65,6 +65,106 @@ export function ConfigPopover() {
               onChange={(e) => e.target.value && setCfg({ horaInicio: e.target.value })}
             />
           </div>
+          <div
+            className="space-y-1"
+            title="Somado uma vez por equipamento visitado, mesmo com várias notas"
+          >
+            <Label htmlFor="cfg-cena" className="text-xs">
+              Montar a cena (min)
+            </Label>
+            <Input
+              id="cfg-cena"
+              type="number"
+              min={0}
+              step={5}
+              className="h-8 tabular"
+              value={cfg.tempoPreparoMin ?? 0}
+              onChange={(e) => {
+                const n = parseNumero(e.target.value);
+                if (n !== null && n >= 0) setCfg({ tempoPreparoMin: n });
+              }}
+            />
+          </div>
+          <div
+            className="col-span-2 space-y-1"
+            title="Só ida, da base até o equipamento. Por estrada quando há cálculo de rota; senão linha reta × fator. 0 = sem limite."
+          >
+            <Label htmlFor="cfg-raio" className="text-xs">
+              Distância máx. base → equipamento (km)
+            </Label>
+            <Input
+              id="cfg-raio"
+              type="number"
+              min={0}
+              step={5}
+              className="h-8 tabular"
+              value={cfg.raioMaxBaseKm ?? 0}
+              onChange={(e) => {
+                const n = parseNumero(e.target.value);
+                if (n !== null && n >= 0) setCfg({ raioMaxBaseKm: n });
+              }}
+            />
+          </div>
+          <div
+            className="col-span-2 space-y-1"
+            title="Como medir a carga ao dividir as notas em regiões (uma por equipe): quantidade de notas, tempo estimado (serviço + preparo) ou distância até a base."
+          >
+            <Label htmlFor="cfg-criterio" className="text-xs">
+              Equilibrar regiões por
+            </Label>
+            <select
+              id="cfg-criterio"
+              className="h-8 w-full rounded-md border bg-background px-2 text-sm"
+              value={cfg.criterioCarga ?? "tempo"}
+              onChange={(e) =>
+                setCfg({ criterioCarga: e.target.value as "notas" | "tempo" | "distancia" })
+              }
+            >
+              <option value="tempo">Tempo estimado</option>
+              <option value="notas">Quantidade de notas</option>
+              <option value="distancia">Distância até a base</option>
+            </select>
+          </div>
+          <div
+            className="space-y-1"
+            title="Diferença de carga aceita entre a região de cada equipe e o alvo dela."
+          >
+            <Label htmlFor="cfg-tolerancia" className="text-xs">
+              Tolerância (%)
+            </Label>
+            <Input
+              id="cfg-tolerancia"
+              type="number"
+              min={0}
+              step={5}
+              className="h-8 tabular"
+              value={cfg.toleranciaCargaPct ?? 15}
+              onChange={(e) => {
+                const n = parseNumero(e.target.value);
+                if (n !== null && n >= 0) setCfg({ toleranciaCargaPct: n });
+              }}
+            />
+          </div>
+          <div
+            className="space-y-1"
+            title="Quantas tentativas de reparo de cruzamento, no máximo (linha reta e ruas). Cada tentativa pelas ruas pede traçados ao provedor."
+          >
+            <Label htmlFor="cfg-reparo" className="text-xs">
+              Máx. tentativas de reparo
+            </Label>
+            <Input
+              id="cfg-reparo"
+              type="number"
+              min={0}
+              step={5}
+              className="h-8 tabular"
+              value={cfg.maxIteracoesReparo ?? 50}
+              onChange={(e) => {
+                const n = parseNumero(e.target.value);
+                if (n !== null && n >= 0) setCfg({ maxIteracoesReparo: Math.round(n) });
+              }}
+            />
+          </div>
         </div>
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor="cfg-retorno" className="text-xs font-normal">
@@ -78,7 +178,9 @@ export function ConfigPopover() {
         </div>
         <p className="text-[11px] leading-relaxed text-muted-foreground">
           Distância em linha reta (Haversine) × fator. Tempo de deslocamento estimado pela
-          velocidade média.
+          velocidade média. O tempo de montar a cena conta uma vez por equipamento visitado, não por
+          nota. As notas são divididas em regiões, uma por equipe, para que rotas de equipes
+          diferentes nunca se cruzem; além da distância máxima a equipe não recebe a nota.
         </p>
       </PopoverContent>
     </Popover>

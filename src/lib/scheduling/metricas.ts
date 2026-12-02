@@ -23,6 +23,7 @@ export function metricasDaRota(equipe: Equipe, paradas: Parada[], ctx: Contexto)
     retornoKm: sim.retorno?.km ?? 0,
     deslocamentoMin: sim.deslocamentoMin,
     servicoMin: sim.servicoMin,
+    preparoMin: sim.preparoMin,
     tempoTotalMin: sim.trabalhoMin,
     inicioMin: recurso.inicioMin,
     fimMin: sim.fimMin,

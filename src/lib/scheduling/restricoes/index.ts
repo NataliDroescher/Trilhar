@@ -11,6 +11,7 @@ import { restricaoJornada } from "./jornada";
 import { restricaoKm } from "./km";
 import { restricaoMaterial } from "./material";
 import { restricaoRaio } from "./raio";
+import { restricaoRegiao } from "./regiao";
 import { restricaoServicos } from "./servicos";
 import { restricaoSincronismo } from "./sincronismo";
 import type { RestricaoDura } from "./tipos";
@@ -22,6 +23,7 @@ export { limitesUltrapassados } from "./clima";
 /** Ordem de verificação: as mais baratas e mais explicativas primeiro. */
 export const RESTRICOES: RestricaoDura[] = [
   restricaoSincronismo,
+  restricaoRegiao,
   restricaoHabilidade,
   restricaoRaio,
   restricaoMaterial,
@@ -47,6 +49,7 @@ export const MOTIVO_POR_CODIGO: Record<CodigoRestricao, MotivoNaoAtendida> = {
   SERVICOS: "Limite de serviços",
   SINCRONISMO: "Exige mais de uma equipe",
   ACESSO: "Acesso bloqueado",
+  REGIAO: "Sem equipe disponível",
   SEM_EQUIPE: "Sem equipe disponível",
 };
 

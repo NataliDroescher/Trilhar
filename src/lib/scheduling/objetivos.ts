@@ -50,17 +50,20 @@ export const OBJETIVOS: { codigo: CodigoObjetivo; nome: string; descricao: strin
   },
 ];
 
+/** Prioridades acima de 6 pesam como P6. */
+const PRIORIDADE_MAXIMA = 6;
+
 /**
  * Urgência por prioridade (1 = mais urgente): peso por hora de atraso no dia.
- * P1 = 8, P2 = 4, P3 = 2, P4+ = 1; contínua para prioridades efetivas do SLA (até −2 = 64).
+ * P1 = 8, P2 = 4, P3 = 2, P4 = 1, P5 = 0,5, P6+ = 0,25; contínua para prioridades efetivas do SLA (até −2 = 64).
  */
 export function urgenciaPorHora(prioridade: number): number {
-  return 2 ** (4 - Math.min(4, Math.max(PRIORIDADE_MINIMA, prioridade)));
+  return 2 ** (4 - Math.min(PRIORIDADE_MAXIMA, Math.max(PRIORIDADE_MINIMA, prioridade)));
 }
 
-/** Valor de uma nota: quanto custa deixá-la sem atribuição (P1 = 270, P2 = 90, P3 = 30, P4+ = 10). */
+/** Valor de uma nota: quanto custa deixá-la sem atribuição (P1 = 270, P2 = 90, P3 = 30, P4 = 10, P5 ≈ 3,3, P6+ ≈ 1,1). */
 export function valorNota(prioridade: number): number {
-  return 10 * 3 ** (4 - Math.min(4, Math.max(PRIORIDADE_MINIMA, prioridade)));
+  return 10 * 3 ** (4 - Math.min(PRIORIDADE_MAXIMA, Math.max(PRIORIDADE_MINIMA, prioridade)));
 }
 
 export function valorVisita(v: Parada): number {

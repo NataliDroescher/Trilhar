@@ -6,10 +6,13 @@ import { construirDataset, type Linha, type PlanilhaLida } from "@/lib/excel/bui
 import { identificarArquivo } from "@/lib/excel/normalize";
 import { ARQUIVOS_EXEMPLO } from "@/lib/excel/readFiles";
 
-/** Lê as planilhas de exemplo de public/exemplo (mesmo caminho usado pelo app no navegador). */
-export function carregarExemplo() {
+/**
+ * Lê as planilhas de exemplo de public/exemplo (mesmo caminho usado pelo app no navegador).
+ * `pasta` (relativa à raiz do projeto) lê outro conjunto, ex.: "dados/simulacao-rs".
+ */
+export function carregarExemplo(pasta = "public/exemplo") {
   const planilhas: PlanilhaLida[] = ARQUIVOS_EXEMPLO.map((nome) => {
-    const buffer = readFileSync(path.resolve(__dirname, "../../../public/exemplo", nome));
+    const buffer = readFileSync(path.resolve(__dirname, "../../..", pasta, nome));
     const wb = XLSX.read(buffer, { type: "buffer", cellDates: true });
     const sheet = wb.Sheets[wb.SheetNames[0]!]!;
     return {
@@ -22,12 +25,12 @@ export function carregarExemplo() {
 }
 
 /** Equipes do exemplo com os padrões que a store aplica (maxServicos 10, kmMax 120). */
-export function equipesExemplo(over: Partial<Equipe> = {}): Equipe[] {
-  const { dataset } = carregarExemplo();
+export function equipesExemplo(over: Partial<Equipe> = {}, pasta?: string): Equipe[] {
+  const { dataset } = carregarExemplo(pasta);
   return dataset.equipesFonte.map((f, i) => ({
     ...f,
-    maxServicos: 10,
-    kmMax: 120,
+    maxServicos: f.maxServicos ?? 10,
+    kmMax: f.kmMax ?? 120,
     ativa: true,
     manual: false,
     cor: i + 1,

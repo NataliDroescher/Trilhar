@@ -1,17 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
-import { Layers, Maximize2, MousePointer2, Pentagon, SquareDashed } from "lucide-react";
+import {
+  Layers,
+  Maximize2,
+  MousePointer2,
+  Pentagon,
+  Shapes,
+  SquareDashed,
+  TriangleAlert,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Equipe, Parada } from "@/lib/domain/types";
 import { classePrioridade, corEquipe, fmtData, fmtDuracao, resolverCor } from "@/lib/domain/format";
 import { useAtribuicoes, useParadasPorId } from "@/hooks/useRoteiro";
 import { useTracados } from "@/hooks/useTracados";
-import { BannerPrevia, BarraSelecao } from "./AcoesRegiao";
+import { BannerPrevia, BarraSelecao, PreviaRegiaoDialog } from "./AcoesRegiao";
 import { useAppStore } from "@/store/useAppStore";
 import { useParadasFiltradas } from "@/hooks/useParadasFiltradas";
 import { haversineKm } from "@/lib/routing/distance";
 import type { Area } from "@/lib/travel/geometria";
+import { envoltoriaConvexa, projecaoPara } from "@/lib/geometria/plano";
+import { analisarRuas, type TrechoCompartilhado } from "@/lib/scheduling/cruzamentoRuas";
+import { detectarConflitos } from "@/lib/scheduling/semCruzamento";
 import { cn } from "@/lib/utils";
 
 type Modo = "nenhum" | "retangulo" | "poligono";
@@ -65,11 +76,14 @@ export default function MapaNotas() {
   const pontosRef = useRef<Leaflet.FeatureGroup | null>(null);
   const rotasRef = useRef<Leaflet.LayerGroup | null>(null);
   const areasRef = useRef<Leaflet.LayerGroup | null>(null);
+  const regioesRef = useRef<Leaflet.LayerGroup | null>(null);
+  const conflitosRef = useRef<Leaflet.LayerGroup | null>(null);
   const marcadores = useRef(new Map<string, Leaflet.Marker>());
   const ajustouRef = useRef<unknown>(null);
   const [pronto, setPronto] = useState(false);
   const [modo, setModo] = useState<Modo>("nenhum");
   const [agrupar, setAgrupar] = useState(true);
+  const [mostrarRegioes, setMostrarRegioes] = useState(false);
   const [tema, setTema] = useState(0);
 
   const paradas = useParadasFiltradas();
@@ -84,6 +98,7 @@ export default function MapaNotas() {
   const foco = useAppStore((s) => s.foco);
   const ajustesViagem = useAppStore((s) => s.ajustesViagem);
   const desenho = useAppStore((s) => s.desenhoArea);
+  const previa = useAppStore((s) => s.previa);
   const selSet = useMemo(() => new Set(selecao), [selecao]);
   const equipesPorId = useMemo(() => new Map(equipes.map((e) => [e.id, e])), [equipes]);
   const paradasRef = useRef(paradas);
@@ -110,7 +125,9 @@ export default function MapaNotas() {
           '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       }).addTo(map);
       areasRef.current = L.layerGroup().addTo(map);
+      regioesRef.current = L.layerGroup().addTo(map);
       rotasRef.current = L.layerGroup().addTo(map);
+      conflitosRef.current = L.layerGroup().addTo(map);
       mapRef.current = map;
       map.getContainer().addEventListener("click", (ev) => {
         const alvo = (ev.target as HTMLElement).closest<HTMLElement>("[data-acao='selecionar']");
@@ -303,6 +320,86 @@ export default function MapaNotas() {
         .addTo(camada);
     }
   }, [pronto, equipes, rotas, paradasPorId, tracados, cfg.retornarBase, tema]);
+
+  // Rotas de equipes diferentes não podem se cruzar: confere o que está no mapa (inclusive
+  // edições manuais). Pelas ruas quando há traçado; em linha reta para o resto.
+  const cruzamentos = useMemo(() => {
+    const ruas = statusTracado === "ruas" && tracados.size > 0;
+    const linha = detectarConflitos({
+      rotas,
+      equipes,
+      paradas: paradasPorId,
+      retornar: cfg.retornarBase,
+    }).conflitos.filter((c) => !ruas || c.equipes.some((eq) => !tracados.has(eq)));
+    const r = ruas
+      ? analisarRuas({ tracados, rotas, equipes })
+      : { conflitos: [], compartilhados: [] as TrechoCompartilhado[] };
+    return {
+      conflitos: [...linha, ...r.conflitos].map((c) => ({
+        nomes: c.nomes,
+        visitas: c.visitas,
+        ponto: c.ponto,
+      })),
+      compartilhados: r.compartilhados,
+    };
+  }, [rotas, equipes, paradasPorId, cfg.retornarBase, tracados, statusTracado]);
+
+  // Pontos de conflito (sempre visíveis)
+  useEffect(() => {
+    const L = LRef.current;
+    const camada = conflitosRef.current;
+    if (!pronto || !L || !camada) return;
+    camada.clearLayers();
+    for (const c of cruzamentos.conflitos)
+      L.circleMarker([c.ponto.lat, c.ponto.lng], {
+        radius: 11,
+        color: "#dc2626",
+        weight: 3,
+        fillColor: "#dc2626",
+        fillOpacity: 0.3,
+      })
+        .bindTooltip(
+          `Conflito: ${esc(c.nomes[0])} × ${esc(c.nomes[1])} se cruzam<br>Notas ${esc(c.visitas.join(", "))}`,
+          { direction: "top" },
+        )
+        .addTo(camada);
+  }, [pronto, cruzamentos]);
+
+  // Regiões das equipes (opcional): envoltória convexa da base + paradas de cada rota.
+  // Regiões que não se sobrepõem = rotas que não se cruzam.
+  useEffect(() => {
+    const L = LRef.current;
+    const camada = regioesRef.current;
+    if (!pronto || !L || !camada) return;
+    camada.clearLayers();
+    if (!mostrarRegioes) return;
+    const grupos = equipes
+      .map((e) => ({
+        e,
+        pts: [
+          e.base,
+          ...(rotas[e.id] ?? []).map((id) => paradasPorId.get(id)).filter((p): p is Parada => !!p),
+        ],
+      }))
+      .filter((g) => g.pts.length > 1);
+    const proj = projecaoPara(grupos.flatMap((g) => g.pts));
+    for (const { e, pts } of grupos) {
+      const cor = resolverCor(corEquipe(e.cor));
+      const casca = envoltoriaConvexa(pts.map((ll) => ({ ...proj(ll), ll }))).map(
+        (x) => [x.ll.lat, x.ll.lng] as [number, number],
+      );
+      const estilo = {
+        color: cor,
+        weight: 1.5,
+        dashArray: "5 5",
+        fillColor: cor,
+        fillOpacity: 0.14,
+        interactive: false,
+      };
+      if (casca.length >= 3) L.polygon(casca, estilo).addTo(camada);
+      else L.polyline(casca, { ...estilo, weight: 10, opacity: 0.25 }).addTo(camada);
+    }
+  }, [pronto, mostrarRegioes, equipes, rotas, paradasPorId, tema]);
 
   // Áreas cadastradas (bloqueios, lentidões, zonas de risco, multiplicadores regionais)
   useEffect(() => {
@@ -587,6 +684,23 @@ export default function MapaNotas() {
           <TooltipTrigger asChild>
             <Button
               size="icon"
+              variant={mostrarRegioes ? "secondary" : "ghost"}
+              className="h-8 w-8"
+              aria-label="Regiões das equipes"
+              aria-pressed={mostrarRegioes}
+              onClick={() => setMostrarRegioes((v) => !v)}
+            >
+              <Shapes className="h-4 w-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="left">
+            {mostrarRegioes ? "Ocultar regiões das equipes" : "Mostrar regiões das equipes"}
+          </TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              size="icon"
               variant="ghost"
               className="h-8 w-8"
               aria-label="Ajustar à tela"
@@ -640,15 +754,92 @@ export default function MapaNotas() {
         </div>
       )}
 
+      {(cruzamentos.conflitos.length > 0 || cruzamentos.compartilhados.length > 0) && (
+        <AvisoCruzamentos
+          conflitos={cruzamentos.conflitos}
+          compartilhados={cruzamentos.compartilhados}
+          abaixo={!!previa}
+          irPara={(p) => mapRef.current?.flyTo([p.lat, p.lng], 15)}
+        />
+      )}
+
       <BarraSelecao />
+      <PreviaRegiaoDialog />
       {!desenho && modo === "nenhum" && <BannerPrevia />}
 
-      <Legenda equipes={equipes.filter((e) => e.ativa || (rotas[e.id]?.length ?? 0) > 0)} />
+      <Legenda />
     </div>
   );
 }
 
-function Legenda({ equipes }: { equipes: Equipe[] }) {
+/** Aviso de conflito: rotas de equipes diferentes que se cruzam (programação "com conflito"). */
+function AvisoCruzamentos({
+  conflitos,
+  compartilhados,
+  abaixo,
+  irPara,
+}: {
+  conflitos: { nomes: [string, string]; visitas: string[]; ponto: { lat: number; lng: number } }[];
+  compartilhados: TrechoCompartilhado[];
+  abaixo: boolean;
+  irPara: (p: { lat: number; lng: number }) => void;
+}) {
+  const fmt = (km: number) => km.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+  return (
+    <div
+      role={conflitos.length ? "alert" : "status"}
+      className={cn(
+        "mapa-controle-escuro absolute left-3 z-[515] w-[min(340px,calc(100%-5rem))] rounded-lg border p-2.5 text-xs shadow-float",
+        abaixo ? "top-16" : "top-3",
+        conflitos.length ? "border-destructive" : "border-border",
+      )}
+    >
+      {conflitos.length > 0 && (
+        <>
+          <div className="flex items-center gap-1.5 font-semibold text-destructive">
+            <TriangleAlert className="h-4 w-4 shrink-0" />
+            Programação com conflito · {conflitos.length} cruzamento(s)
+          </div>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            Rotas de equipes diferentes se cruzam. Clique para ver no mapa.
+          </p>
+          <ul className="mt-1.5 max-h-36 space-y-1 overflow-y-auto">
+            {conflitos.map((c, i) => (
+              <li key={i}>
+                <button
+                  className="w-full rounded px-1.5 py-1 text-left hover:bg-muted"
+                  onClick={() => irPara(c.ponto)}
+                >
+                  <b>
+                    {c.nomes[0]} × {c.nomes[1]}
+                  </b>{" "}
+                  <span className="text-muted-foreground">· notas {c.visitas.join(", ")}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {compartilhados.length > 0 && (
+        <div
+          className={cn(
+            "text-[11px] text-muted-foreground",
+            conflitos.length > 0 && "mt-1.5 border-t pt-1.5",
+          )}
+          title={compartilhados
+            .map((c) => `${c.nomes[0]} × ${c.nomes[1]}: ${fmt(c.km)} km`)
+            .join("\n")}
+        >
+          {compartilhados.length} trecho(s) de rua compartilhado(s) entre equipes (permitido, sem
+          cruzar) · passe o mouse
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Legenda do mapa: só as cores das prioridades. */
+function Legenda() {
   const [aberta, setAberta] = useState(false);
   useEffect(() => setAberta(window.innerWidth >= 768), []);
   if (!aberta)
@@ -689,25 +880,6 @@ function Legenda({ equipes }: { equipes: Equipe[] }) {
           </div>
         ))}
       </div>
-      {equipes.length > 0 && (
-        <>
-          <div className="my-2 h-px bg-border" />
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1">
-            {equipes.map((e) => (
-              <div key={e.id} className="flex min-w-0 items-center gap-1.5">
-                <span
-                  className="h-3 w-3 shrink-0 rounded-[3px]"
-                  style={{ background: corEquipe(e.cor) }}
-                />
-                <span className="truncate">{e.nome}</span>
-              </div>
-            ))}
-          </div>
-          <div className="mt-1.5 text-[10.5px] text-muted-foreground">
-            Roteirizado: cor da equipe · número = ordem · borda = prioridade
-          </div>
-        </>
-      )}
     </div>
   );
 }

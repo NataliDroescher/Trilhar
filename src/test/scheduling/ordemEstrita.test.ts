@@ -65,14 +65,18 @@ describe("ordem estrita por prioridade", () => {
   });
 
   it("o que saiu de uma equipe é reencaixado em outra que tenha folga", () => {
+    // B sai de fora da reta das notas: o reencaixe em A não pode passar por cima da rota de B
     const ps = [
-      parada("P1", 0.3, 0, { prioridade: 1, tempoMin: 60 }),
+      parada("P1", 0.3, 0.01, { prioridade: 1, tempoMin: 60 }),
       parada("P4a", 0.01, 0, { prioridade: 4, tempoMin: 50 }),
       parada("P4b", 0.012, 0, { prioridade: 4, tempoMin: 50 }),
     ];
     const r = programar({
       paradas: ps,
-      equipes: [equipe("A", 0, 0, { jornadaHoras: 3 }), equipe("B", 0.011, 0, { jornadaHoras: 3 })],
+      equipes: [
+        equipe("A", 0, 0, { jornadaHoras: 3 }),
+        equipe("B", 0.011, 0.01, { jornadaHoras: 3 }),
+      ],
       fixas: {},
       cfg: estrita,
       dist: distTeste,

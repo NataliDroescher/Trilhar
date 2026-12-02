@@ -173,12 +173,14 @@ describe("estabilidade ao reotimizar", () => {
       0,
     );
 
-  it("sem plano anterior o otimizador concentra em A; com ele, mantém as atribuições combinadas", () => {
+  // As regiões (rotas sem cruzamento) vêm antes: sem equilíbrio de regiões (tolerância enorme)
+  // tudo fica na região de A; com o equilíbrio padrão, B fica com as 3 mais perto dela.
+  it("sem plano anterior tudo fica com A; com ele, mantém as atribuições combinadas", () => {
     const livre = programar({
       paradas: ps,
       equipes,
       fixas: {},
-      cfg: { ...otimizado, pesos: { equilibrio: 0 } },
+      cfg: { ...otimizado, toleranciaCargaPct: 1e9, pesos: { equilibrio: 0 } },
       dist: distTeste,
     });
     expect(mudancas(livre.rotas)).toBeGreaterThan(0);
@@ -199,7 +201,7 @@ describe("estabilidade ao reotimizar", () => {
       paradas: ps,
       equipes,
       fixas: {},
-      cfg: { ...otimizado, pesos: { equilibrio: 0, estabilidade: 0 } },
+      cfg: { ...otimizado, toleranciaCargaPct: 1e9, pesos: { equilibrio: 0, estabilidade: 0 } },
       dist: distTeste,
       planoAnterior: anterior,
     });

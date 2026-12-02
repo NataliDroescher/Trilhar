@@ -14,10 +14,18 @@ export function diagnosticarNaoAtendida(estado: EstadoSolucao, v: Parada): NaoAt
   if (!estado.recursos.length) return { idEquipamento: v.id, motivo: "Sem equipe disponível" };
   const contagem = new Map<CodigoRestricao, number>();
   const detalhes: string[] = [];
+  /** Equipes além da distância máxima: só entram no relatório se nenhuma estiver no raio. */
+  const foraDoRaio: string[] = [];
+  /** Equipes de outras regiões: não são candidatas (as rotas se cruzariam). */
+  let outrasRegioes = 0;
   for (const r of estado.recursos) {
     const travada = estado.travadas.get(v.id);
     if (travada !== undefined && travada !== r.id) continue;
-    let violacao: Violacao | undefined = estado.compatibilidade(v, r)[0];
+    const estaticas = estado.compatibilidade(v, r);
+    // Outra região: se a equipe também não poderia por outro motivo (ex.: habilidade), é ele
+    // que explica; senão, a equipe só não é candidata porque as rotas se cruzariam.
+    let violacao: Violacao | undefined =
+      estaticas.find((x) => x.codigo !== "REGIAO") ?? estaticas[0];
     if (!violacao) {
       const rota = estado.rota(r.id);
       let menor: Violacao[] | null = null;
@@ -33,13 +41,40 @@ export function diagnosticarNaoAtendida(estado: EstadoSolucao, v: Parada): NaoAt
         codigo: "DEPENDENCIA",
         mensagem: `${r.equipe.nome}: dependência entre notas impede o horário`,
       };
+    if (violacao.codigo === "REGIAO") {
+      outrasRegioes++;
+      continue;
+    }
     contagem.set(violacao.codigo, (contagem.get(violacao.codigo) ?? 0) + 1);
-    detalhes.push(
-      violacao.mensagem.startsWith(r.equipe.nome)
-        ? violacao.mensagem
-        : `${r.equipe.nome}: ${violacao.mensagem}`,
-    );
+    if (violacao.codigo === "RAIO") foraDoRaio.push(violacao.mensagem);
+    else
+      detalhes.push(
+        violacao.mensagem.startsWith(r.equipe.nome)
+          ? violacao.mensagem
+          : `${r.equipe.nome}: ${violacao.mensagem}`,
+      );
   }
+  // Nenhuma equipe alcança (todas bloqueadas pelo raio): pendente "fora do raio", com a base mais próxima.
+  const consideradas = [...contagem.values()].reduce((a, b) => a + b, 0);
+  if (consideradas > 0 && contagem.get("RAIO") === consideradas) {
+    const perto = estado.recursos
+      .map((r) => ({ r, d: estado.ctx.dist(r.equipe.base, v) }))
+      .sort((a, b) => a.d - b.d)[0]!;
+    return {
+      idEquipamento: v.id,
+      motivo: "Fora do raio de todas as equipes",
+      detalhes: [
+        `Base mais próxima: ${perto.r.equipe.nome} a ${perto.d.toFixed(1)} km` +
+          (perto.r.raioMaxKm !== undefined ? ` (máximo ${perto.r.raioMaxKm} km)` : ""),
+      ],
+    };
+  }
+  // Há equipe no raio: o motivo é o que impediu essas equipes (as de longe nem são candidatas).
+  if (foraDoRaio.length) contagem.delete("RAIO");
+  if (outrasRegioes)
+    detalhes.push(
+      `As demais ${outrasRegioes} equipe(s) não podem recebê-la: a nota está fora da região delas e as rotas se cruzariam.`,
+    );
   let principal: CodigoRestricao = "SEM_EQUIPE";
   let max = 0;
   for (const c of ORDEM) {

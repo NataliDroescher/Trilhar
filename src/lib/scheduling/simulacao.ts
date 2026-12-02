@@ -1,4 +1,5 @@
 import type { LatLng, Parada } from "@/lib/domain/types";
+import { preparoPorVisita } from "@/lib/routing/metrics";
 import { multiplicadorDuracao, type Contexto, type Recurso } from "./contexto";
 import type { Viagem } from "./modelo";
 import { limitesUltrapassados } from "./restricoes/clima";
@@ -21,6 +22,8 @@ export interface RotaSimulada {
   km: number;
   deslocamentoMin: number;
   servicoMin: number;
+  /** Tempo de montar a cena (uma vez por visita). */
+  preparoMin: number;
   esperaMin: number;
   retorno: Viagem | null;
   /** Início do almoço, ou null se não foi feito. */
@@ -55,6 +58,8 @@ export function simularRota(
   let deslocamento = 0;
   let servico = 0;
   let espera = 0;
+  let preparo = 0;
+  const preparoVisita = preparoPorVisita(cfg);
   let servicos = 0;
   let almocoInicio: number | null = null;
   let almocoPendente = false;
@@ -69,7 +74,9 @@ export function simularRota(
   };
 
   for (const v of visitas) {
-    const duracao = v.tempoMin * multiplicadorDuracao(v, recurso, cfg);
+    // Na visita: monta a cena uma vez e executa todas as notas do equipamento.
+    const servicoVisita = v.tempoMin * multiplicadorDuracao(v, recurso, cfg);
+    const duracao = preparoVisita + servicoVisita;
     if (almoco && almocoInicio === null) {
       // Almoça antes de sair se já está no horário, ou se o próximo serviço passaria do limite.
       const previsto = ctx.viagem(atual, v, relogio);
@@ -107,7 +114,8 @@ export function simularRota(
     }
     const inicio = relogio;
     relogio += duracao;
-    servico += duracao;
+    servico += servicoVisita;
+    preparo += preparoVisita;
     servicos += v.notas.length;
     passos.push({
       visita: v,
@@ -132,13 +140,14 @@ export function simularRota(
     deslocamento += retorno.min;
     relogio += retorno.min;
   }
-  const trabalho = deslocamento + servico + espera;
+  const trabalho = deslocamento + servico + preparo + espera;
   return {
     recurso,
     passos,
     km,
     deslocamentoMin: deslocamento,
     servicoMin: servico,
+    preparoMin: preparo,
     esperaMin: espera,
     retorno,
     almocoInicioMin: almocoInicio,

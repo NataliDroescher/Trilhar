@@ -1,20 +1,27 @@
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { aplicarRequisitosPorTipo } from "@/lib/excel/visitas";
+import { programar } from "@/lib/scheduling";
+import { criarContexto } from "@/lib/scheduling/contexto";
 import { roteirizarRegiao } from "@/lib/scheduling/roteirizarRegiao";
+import { detectarConflitos } from "@/lib/scheduling/semCruzamento";
 import { folgaPorSla } from "@/lib/travel/ajustes";
-import { dataLocal, montarViagem, obterMatriz } from "@/lib/travel/cliente";
-import { matrizViagemFn } from "@/lib/travel/viagem.functions";
+import { dataLocal, matrizCobre, montarViagem, obterMatriz } from "@/lib/travel/cliente";
+import { buscarMatrizServidor } from "@/lib/travel/viagem.functions";
 import { carregarPrevisao } from "@/lib/weather/cliente";
 import { previsaoClimaFn } from "@/lib/weather/clima.functions";
 import { climaDaPrevisao } from "@/lib/weather/previsao";
 import { provedorEfetivo, useAppStore } from "@/store/useAppStore";
+import { avisarCruzamentos, conferirPelasRuas } from "./conferirCruzamentos";
 
-/** Roteiriza os equipamentos selecionados (região marcada no mapa) e mostra como prévia. */
+/**
+ * Roteiriza os equipamentos selecionados (região marcada no mapa) e abre a prévia (sem aplicar).
+ * `numEquipes` = quantas equipes atendem a região (ausente/0 = todas as disponíveis).
+ */
 export function useRoteirizarRegiao() {
   const [rodando, setRodando] = useState(false);
 
-  const roteirizar = useCallback(async () => {
+  const roteirizar = useCallback(async (numEquipes?: number) => {
     const s = useAppStore.getState();
     if (!s.dataset || !s.selecao.length) return;
     if (!s.equipes.length) {
@@ -44,8 +51,8 @@ export function useRoteirizarRegiao() {
         ),
       ];
       let matriz = s.matrizViagem?.matriz ?? null;
-      if (provedor !== "linha_reta") {
-        const md = await obterMatriz(pontos, provedor, s.cfg, (p) => matrizViagemFn({ data: p }));
+      if (provedor !== "linha_reta" && !matrizCobre(s.matrizViagem, provedor, pontos)) {
+        const md = await obterMatriz(pontos, provedor, s.cfg, buscarMatrizServidor);
         if (md.aviso) toast.warning("Tempo de viagem", { description: md.aviso });
         matriz = md.matriz;
       }
@@ -55,6 +62,9 @@ export function useRoteirizarRegiao() {
       ).catch(() => null);
       if (previsao !== s.previsaoClima) s.setPrevisaoClima(previsao);
 
+      const clima = climaDaPrevisao(previsao);
+      const folgaViagem = folgaPorSla(s.ajustesViagem.folgaSla, new Date());
+      const dataPlano = dataLocal(s.programacao.data);
       const r = roteirizarRegiao({
         selecionadas,
         equipes: s.equipes,
@@ -63,31 +73,71 @@ export function useRoteirizarRegiao() {
         cfg: s.cfg,
         dist: vd.dist,
         viagem: vd.viagem,
-        clima: climaDaPrevisao(previsao),
-        folgaViagem: folgaPorSla(s.ajustesViagem.folgaSla, new Date()),
-        dataPlano: dataLocal(s.programacao.data),
+        clima,
+        folgaViagem,
+        dataPlano,
+        numEquipes,
       });
-      useAppStore.getState().aplicarPrevia(r.rotas, r.naoAtendidas, r.distribuidas);
-      const atribuidas = r.distribuidas.length - r.naoAtendidas.length;
-      const equipesComNovas = Object.entries(r.rotas).filter(([, ids]) =>
-        ids.some((id) => r.distribuidas.includes(id)),
-      ).length;
-      toast.success(
-        `Prévia: ${atribuidas} de ${r.distribuidas.length} equipamento(s) distribuídos em ${equipesComNovas} equipe(s)`,
-        {
-          description: [
-            r.naoAtendidas.length
-              ? `${r.naoAtendidas.length} sem atribuição (jornada ou outra restrição)`
-              : "",
-            r.jaRoteirizadas.length
-              ? `${r.jaRoteirizadas.length} já estavam roteirizados e foram mantidos`
-              : "",
-            "Confira, edite se precisar e confirme.",
-          ]
-            .filter(Boolean)
-            .join(" · "),
-        },
-      );
+      // Modo ruas: confere o plano inteiro pelas ruas; só as notas novas podem mudar de equipe.
+      if (provedor !== "linha_reta") s.setCarregando("Conferindo cruzamentos pelas ruas…");
+      const novasIds = new Set(r.distribuidas);
+      const plano = { ...s.rotas, ...r.rotas };
+      const ruas = await conferirPelasRuas({
+        provedor,
+        rotas: plano,
+        equipes: s.equipes,
+        paradas: porId,
+        travadas: new Set(
+          Object.values(plano)
+            .flat()
+            .filter((id) => !novasIds.has(id)),
+        ),
+        ctx: criarContexto({ ...s.cfg, perfilId: "prioridade" }, vd.dist, {
+          viagem: vd.viagem,
+          clima,
+          folgaViagem,
+          dataPlano,
+        }),
+        reprogramar: (eqs, visitas, fixas, ajustePesos) =>
+          programar({
+            paradas: visitas,
+            equipes: eqs,
+            fixas,
+            cfg: { ...s.cfg, perfilId: "prioridade" },
+            dist: vd.dist,
+            viagem: vd.viagem,
+            clima,
+            folgaViagem,
+            dataPlano,
+            ajustePesos,
+          }).rotas,
+      });
+      if (ruas) for (const [eq, ids] of Object.entries(ruas.rotas)) r.rotas[eq] = ids;
+      const conflitos = ruas
+        ? r.conflitos
+        : detectarConflitos({
+            rotas: { ...s.rotas, ...r.rotas },
+            equipes: s.equipes,
+            paradas: porId,
+            retornar: s.cfg.retornarBase,
+          }).conflitos;
+      avisarCruzamentos({ conflitos, ruas });
+      // Não aplica: abre a prévia para o planejador escolher o que entra e em que ordem.
+      const novas = new Set(r.distribuidas);
+      const rotas: typeof r.rotas = {};
+      for (const [eq, ids] of Object.entries(r.rotas))
+        if (ids.some((id) => novas.has(id))) rotas[eq] = ids;
+      if (r.distribuidas.length)
+        useAppStore.getState().setPropostaRegiao({
+          rotas,
+          novas: r.distribuidas,
+          naoAtendidas: r.naoAtendidas,
+          jaRoteirizadas: r.jaRoteirizadas,
+        });
+      else
+        toast.info("Nada novo para roteirizar", {
+          description: `Os ${r.jaRoteirizadas.length} equipamento(s) selecionados já estão no roteiro.`,
+        });
     } catch (e) {
       console.error(e);
       toast.error("Falha ao roteirizar a região", {

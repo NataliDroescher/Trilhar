@@ -103,6 +103,7 @@ export type CodigoRestricao =
   | "SERVICOS"
   | "SINCRONISMO"
   | "ACESSO"
+  | "REGIAO"
   | "SEM_EQUIPE";
 
 export interface Violacao {

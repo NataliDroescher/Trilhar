@@ -2,12 +2,13 @@
  * Adaptador das duas regras originais ("prioridade" e "menor_roteiro") ao motor novo.
  *
  * 1. Visitas que nenhuma equipe pode atender (habilidade, raio, material, sincronismo) saem antes.
- * 2. O algoritmo original (src/lib/routing/autoAssign.ts) roda sem alterações.
+ * 2. A distribuição original (src/lib/routing/autoAssign.ts), limitada à região de cada nota,
+ *    monta as rotas.
  * 3. As rotas são validadas com TODAS as restrições duras; visitas que violam saem da rota
  *    (a de menor valor primeiro) e o motor tenta reinseri-las onde couberem.
  *
  * Sem os dados novos (habilidades, janelas, almoço…), os passos 1 e 3 não alteram nada e o
- * resultado é idêntico ao original — garantido por src/test/lib/legado.snapshot.test.ts.
+ * resultado é o do passo 2 — caracterizado por src/test/lib/legado.snapshot.test.ts.
  */
 import type { NaoAtendida, Parada } from "@/lib/domain/types";
 import { roteirizar } from "@/lib/routing/autoAssign";
@@ -64,6 +65,7 @@ export const solverLegado: Solver = {
       cfg: ctx.cfg,
       dist: ctx.dist,
       criterio: perfil.criterioLegado ?? "prioridade",
+      regiao: ctx.regiao,
     });
     const fixasPorId = new Map(
       Object.values(entrada.fixas)

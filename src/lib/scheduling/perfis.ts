@@ -4,8 +4,10 @@
  * "otimizado" aceita pesos personalizados (cfg.pesos), e perfis por cliente podem ser
  * carregados de fora e validados com `esquemaPerfil`.
  *
- * "prioridade" e "menor_roteiro" reproduzem exatamente as duas regras originais
- * (garantido por src/test/lib/legado.snapshot.test.ts), agora com as restrições duras novas.
+ * Todos os perfis trabalham dentro das regiões convexas de cada equipe (regioes.ts), para
+ * que rotas de equipes diferentes não se cruzem. "prioridade" e "menor_roteiro" usam a
+ * distribuição original de src/lib/routing/autoAssign.ts limitada a essas regiões, com as
+ * restrições duras novas (caracterizado por src/test/lib/legado.snapshot.test.ts).
  */
 import { z } from "zod";
 import type { Configuracao } from "@/lib/domain/types";

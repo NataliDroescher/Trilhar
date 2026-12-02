@@ -1,7 +1,11 @@
 /**
- * Testes de caracterização: congelam o resultado das duas regras atuais
- * ("prioridade" e "menor_roteiro") sobre as planilhas de exemplo.
- * Os perfis equivalentes do novo motor precisam reproduzir exatamente estes snapshots.
+ * Testes de caracterização: congelam o resultado das duas regras ("prioridade" e
+ * "menor_roteiro") sobre as planilhas de exemplo.
+ *
+ * - `roteirizar` sem regiões: a distribuição original (base mais próxima), congelada.
+ * - motor novo (`programar`): desde 2026-12-01 as notas são divididas em regiões convexas
+ *   (rotas de equipes diferentes nunca se cruzam). O resultado foi regravado de propósito e
+ *   precisa ficar sem nenhum conflito.
  */
 import { describe, expect, it } from "vitest";
 import { CONFIG_PADRAO, type Parada } from "@/lib/domain/types";
@@ -13,7 +17,8 @@ import { programar } from "@/lib/scheduling";
 import { carregarExemplo, equipesExemplo } from "../helpers/exemplo";
 
 const { dataset } = carregarExemplo();
-const cfg = CONFIG_PADRAO;
+// Regras originais, sem o tempo de montar a cena (que é uma entrada nova, testada à parte).
+const cfg = { ...CONFIG_PADRAO, tempoPreparoMin: 0 };
 const dist = provedorLinhaReta(cfg.fatorCorrecao).distanciaKm;
 
 const cenarios = [
@@ -68,16 +73,8 @@ describe("caracterização das regras atuais (exemplo Porto Alegre)", () => {
 
   for (const c of cenarios) {
     for (const criterio of ["prioridade", "menor_roteiro"] as const) {
-      it(`motor novo, perfil ${criterio} = regra original · ${c.nome}`, () => {
+      it(`motor novo, perfil ${criterio} (regiões sem cruzamento) · ${c.nome}`, () => {
         const equipes = c.equipes();
-        const original = roteirizar({
-          paradas: dataset.paradas,
-          equipes,
-          fixas: {},
-          cfg,
-          dist,
-          criterio,
-        });
         const novo = programar({
           paradas: dataset.paradas,
           equipes,
@@ -85,18 +82,19 @@ describe("caracterização das regras atuais (exemplo Porto Alegre)", () => {
           cfg: { ...cfg, perfilId: criterio },
           dist,
         });
-        expect({ rotas: novo.rotas, naoAtendidas: novo.naoAtendidas }).toEqual(original);
+        expect(novo.conflitos).toEqual([]);
         expect(novo.alertas).toEqual([]);
+        expect({ rotas: novo.rotas, naoAtendidas: novo.naoAtendidas }).toMatchSnapshot();
       });
     }
   }
 
-  it("motor novo com travadas = regra original", () => {
+  it("motor novo com travadas: as travadas ficam na equipe", () => {
     const equipes = equipesExemplo();
     const fixas: Record<string, Parada[]> = { [equipes[0]!.id]: dataset.paradas.slice(0, 3) };
-    const original = roteirizar({ paradas: dataset.paradas.slice(3), equipes, fixas, cfg, dist });
     const novo = programar({ paradas: dataset.paradas.slice(3), equipes, fixas, cfg, dist });
-    expect({ rotas: novo.rotas, naoAtendidas: novo.naoAtendidas }).toEqual(original);
+    for (const p of fixas[equipes[0]!.id]!) expect(novo.rotas[equipes[0]!.id]).toContain(p.id);
+    expect({ rotas: novo.rotas, naoAtendidas: novo.naoAtendidas }).toMatchSnapshot();
   });
 
   it("otimizarOrdem e atribuirManual", () => {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, RotateCcw, Route } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,13 +20,15 @@ import { FAIXAS_SLA_PADRAO, slaAtivo } from "@/lib/scheduling/sla";
 import { criarContexto, type Contexto } from "@/lib/scheduling/contexto";
 import { metricasDaRota } from "@/lib/scheduling/metricas";
 import { folgaPorSla } from "@/lib/travel/ajustes";
-import { dataLocal, montarViagem, obterMatriz } from "@/lib/travel/cliente";
+import { dataLocal, matrizCobre, montarViagem, obterMatriz } from "@/lib/travel/cliente";
 import { NOMES_PROVEDOR } from "@/lib/travel/tipos";
 import { carregarPrevisao } from "@/lib/weather/cliente";
 import { previsaoClimaFn } from "@/lib/weather/clima.functions";
 import { climaDaPrevisao } from "@/lib/weather/previsao";
-import { infoViagemFn, matrizViagemFn } from "@/lib/travel/viagem.functions";
+import { buscarMatrizServidor, infoViagemFn } from "@/lib/travel/viagem.functions";
 import { useContextoMotor, useParadas } from "@/hooks/useRoteiro";
+import { avisarCruzamentos, conferirPelasRuas } from "@/hooks/conferirCruzamentos";
+import type { ConflitoCruzamento } from "@/lib/scheduling/semCruzamento";
 import { useAppStore, type OpcaoRoteirizacao } from "@/store/useAppStore";
 import { EquipesEditor } from "./EquipesEditor";
 
@@ -58,6 +60,8 @@ export function AutoRoteirizarDialog({
     .flat()
     .filter((id) => travadas[id]).length;
   const perfilId = perfilPorId(cfg.perfilId).id;
+  // A comparação vale para as equipes, limites e notas do momento em que foi gerada.
+  useEffect(() => setResultados(null), [equipes, paradas, cfg, travadas]);
 
   const construirEntrada = () => {
     const porId = new Map(paradas.map((p) => [p.id, p]));
@@ -97,17 +101,18 @@ export function AutoRoteirizarDialog({
         (await infoViagemFn().catch(() => ({ padrao: "linha_reta" as const }))).padrao;
       let matriz = null;
       if (provedor !== "linha_reta") {
-        setCarregando(`Calculando distâncias reais · ${NOMES_PROVEDOR[provedor]}…`);
-        const pontos = [
-          ...ativas.map((e) => e.base),
-          ...candidatas,
-          ...Object.values(fixas).flat(),
-        ];
-        const md = await obterMatriz(pontos, provedor, cfg, (p) => matrizViagemFn({ data: p }));
-        setMatrizViagem(md);
-        if (md.aviso) toast.warning("Tempo de viagem", { description: md.aviso });
+        // Mesmos pontos da matriz do dia (todas as bases + todas as visitas): se ela já foi
+        // carregada, é reaproveitada; senão, a nova substitui a do dia sem perder pontos.
+        const pontos = [...equipes.map((e) => e.base), ...paradas];
+        let md = s.matrizViagem;
+        if (!matrizCobre(md, provedor, pontos) || md.aviso) {
+          setCarregando(`Calculando distâncias reais · ${NOMES_PROVEDOR[provedor]}…`);
+          md = await obterMatriz(pontos, provedor, cfg, buscarMatrizServidor);
+          setMatrizViagem(md);
+          if (md.aviso) toast.warning("Tempo de viagem", { description: md.aviso });
+          setCarregando(comparar ? "Calculando todos os perfis…" : "Calculando a programação…");
+        }
         matriz = md.matriz;
-        setCarregando(comparar ? "Calculando todos os perfis…" : "Calculando a programação…");
       } else setMatrizViagem(null);
       const vd = montarViagem(matriz, cfg, s.ajustesViagem, dataLocal(s.programacao.data));
       const folgaViagem = folgaPorSla(s.ajustesViagem.folgaSla, new Date());
@@ -117,20 +122,36 @@ export function AutoRoteirizarDialog({
       ).catch(() => null);
       if (previsao !== s.previsaoClima) s.setPrevisaoClima(previsao);
       const clima = climaDaPrevisao(previsao);
-      const executar = (id: string): OpcaoRoteirizacao & { tempoMs: number } => {
+      const entradaBase = {
+        equipes: ativas,
+        dist: vd.dist,
+        viagem: vd.viagem,
+        folgaViagem,
+        clima,
+        dataPlano: dataLocal(s.programacao.data),
+        planoAnterior: temPlano && manterPlano ? s.rotas : undefined,
+      };
+      const executar = (
+        id: string,
+      ): OpcaoRoteirizacao & {
+        tempoMs: number;
+        conflitos: ConflitoCruzamento[];
+        avisos: string[];
+      } => {
         const r = programar({
+          ...entradaBase,
           paradas: candidatas,
-          equipes: ativas,
           fixas,
           cfg: { ...cfg, perfilId: id },
-          dist: vd.dist,
-          viagem: vd.viagem,
-          folgaViagem,
-          clima,
-          dataPlano: dataLocal(s.programacao.data),
-          planoAnterior: temPlano && manterPlano ? s.rotas : undefined,
         });
-        return { rotas: r.rotas, naoAtendidas: r.naoAtendidas, criterio: id, tempoMs: r.tempoMs };
+        return {
+          rotas: r.rotas,
+          naoAtendidas: r.naoAtendidas,
+          criterio: id,
+          tempoMs: r.tempoMs,
+          conflitos: r.conflitos,
+          avisos: r.particao.avisos,
+        };
       };
       if (comparar) {
         setResultados(PERFIS.map((p) => executar(p.id)));
@@ -138,9 +159,43 @@ export function AutoRoteirizarDialog({
       }
       const a = executar(perfilId);
       const outro = PERFIS.find((p) => p.id !== perfilId)!.id;
+      // Modo ruas: confere as polilinhas reais e tenta reparar cruzamentos entre equipes.
+      if (provedor !== "linha_reta") setCarregando("Conferindo cruzamentos pelas ruas…");
+      const todasPorId = new Map(
+        [...paradas, ...Object.values(fixas).flat()].map((p) => [p.id, p]),
+      );
+      const ruas = await conferirPelasRuas({
+        provedor,
+        rotas: a.rotas,
+        equipes: ativas,
+        paradas: todasPorId,
+        travadas: new Set(
+          Object.values(fixas)
+            .flat()
+            .map((p) => p.id),
+        ),
+        ctx: criarContexto({ ...cfg, perfilId }, vd.dist, {
+          viagem: vd.viagem,
+          folgaViagem,
+          clima,
+          dataPlano: dataLocal(s.programacao.data),
+        }),
+        // regera só as duas equipes envolvidas, com a fronteira entre elas deslocada
+        reprogramar: (eqs, visitas, fx, ajustePesos) =>
+          programar({
+            ...entradaBase,
+            equipes: eqs,
+            paradas: visitas,
+            fixas: fx,
+            cfg: { ...cfg, perfilId },
+            ajustePesos,
+          }).rotas,
+      });
+      if (ruas) a.rotas = { ...a.rotas, ...ruas.rotas };
       aplicarComparacao(a, executar(outro));
-      toast.success(`Roteiro gerado · ${perfilPorId(perfilId).nome}`, {
-        description: `${Object.values(a.rotas).flat().length} paradas · ${a.naoAtendidas.length} não atendidas · ${Math.round(a.tempoMs)} ms`,
+      avisarCruzamentos({ conflitos: a.conflitos, ruas, avisos: a.avisos });
+      toast.info(`Prévia gerada · ${perfilPorId(perfilId).nome}`, {
+        description: `${Object.values(a.rotas).flat().length} paradas · ${a.naoAtendidas.length} não atendidas. Confira no mapa e clique em Confirmar (ou Descartar).`,
       });
       onOpenChange(false);
     } catch (e) {
@@ -157,6 +212,9 @@ export function AutoRoteirizarDialog({
   const usar = (opcao: OpcaoRoteirizacao) => {
     const outra = resultados?.find((r) => r.criterio !== opcao.criterio);
     if (outra) aplicarComparacao(opcao, outra);
+    toast.info(`Prévia · ${perfilPorId(opcao.criterio).nome}`, {
+      description: "Confira no mapa e clique em Confirmar (ou Descartar).",
+    });
     onOpenChange(false);
   };
 
@@ -168,7 +226,8 @@ export function AutoRoteirizarDialog({
             <Route className="h-5 w-5 text-primary" /> Roteirizar automaticamente
           </DialogTitle>
           <DialogDescription>
-            Defina equipes e limites. Atribuições travadas serão preservadas
+            Defina equipes e limites. O resultado aparece como prévia no mapa e só vale depois de
+            Confirmar. Atribuições travadas serão preservadas
             {nTravadas > 0 ? ` (${nTravadas})` : ""}. Restrições duras (habilidade, janela, jornada,
             material, clima, dependência, raio) nunca são violadas: o que não couber fica sem
             atribuição, com o motivo.
@@ -251,6 +310,11 @@ export function AutoRoteirizarDialog({
               P1 sempre primeiro na rota (ordem estrita por prioridade, sem passar da jornada)
             </Label>
           </div>
+          <p className="text-xs text-muted-foreground sm:col-span-2">
+            Rotas de equipes diferentes nunca se cruzam: cada equipe atende uma região própria
+            (critério de equilíbrio e tolerância em Configurações). Um cruzamento que não puder ser
+            desfeito aparece como conflito, marcado no mapa.
+          </p>
           {temPlano && (
             <div className="flex items-center gap-2 sm:col-span-2">
               <Switch

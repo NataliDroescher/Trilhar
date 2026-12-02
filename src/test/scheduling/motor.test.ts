@@ -193,14 +193,16 @@ describe("motor otimizado: cenários", () => {
     expect(r.custos.horaExtra).toBe(0);
   });
 
-  it("os pesos mudam o resultado: equilíbrio alto distribui a carga", () => {
+  it("o equilíbrio de carga vem da divisão em regiões (tolerância configurável)", () => {
     const ps = Array.from({ length: 6 }, (_, i) => parada(`P${i}`, 0.01 + i * 0.001));
     const es = [equipe("A", 0, 0), equipe("B", 0.2, 0)];
-    const semEquilibrio = rodar(ps, es, { ...otimizado, pesos: { equilibrio: 0 } });
-    const comEquilibrio = rodar(ps, es, { ...otimizado, pesos: { equilibrio: 50 } });
+    // sem equilíbrio (tolerância enorme): cada nota na região da base mais próxima
+    const semEquilibrio = rodar(ps, es, { ...otimizado, toleranciaCargaPct: 1e9 });
+    const comEquilibrio = rodar(ps, es, { ...otimizado, toleranciaCargaPct: 15 });
     expect(semEquilibrio.rotas["B"]).toHaveLength(0);
     expect(comEquilibrio.rotas["B"]!.length).toBeGreaterThan(0);
     expect(comEquilibrio.custos.equilibrio).toBeLessThan(semEquilibrio.custos.equilibrio);
+    expect(comEquilibrio.conflitos).toEqual([]);
   });
 
   it("modo lexicográfico: o primeiro objetivo da lista manda", () => {
@@ -226,15 +228,17 @@ describe("motor otimizado: cenários", () => {
 
 describe("perfis legados com restrições novas", () => {
   it("a regra original não manda visita para equipe sem a habilidade; o motor reinsere onde cabe", () => {
+    // ELE fora do ponto exato da base de Perto (encostar na base de outra equipe é contato)
     const ps = [
-      parada("ELE", 0.01, 0, {
+      parada("ELE", 0.012, 0.002, {
         requisitos: req({ habilidades: [{ codigo: "ELETRICA", nivel: 1 }] }),
       }),
       parada("Comum", 0.011),
     ];
+    // (fora da reta das outras: a linha de Longe até ELE não passa por cima da rota de Perto)
     const es = [
       equipe("Perto", 0.01, 0),
-      equipe("Longe", 0.3, 0, { habilidades: { ELETRICA: 1 } }),
+      equipe("Longe", 0.3, 0.05, { habilidades: { ELETRICA: 1 } }),
     ];
     for (const perfilId of ["prioridade", "menor_roteiro"]) {
       const cfg = { ...cfgTeste, perfilId };
@@ -265,7 +269,7 @@ describe("motor otimizado no exemplo de Porto Alegre", () => {
   const { dataset } = carregarExemplo();
   // Comparação com a regra original pela prioridade cadastrada: SLA dinâmico desligado aqui
   // (com ele, notas vencidas de prioridade menor podem passar à frente — ver sla.test.ts).
-  const cfg = { ...CONFIG_PADRAO, perfilId: "otimizado", slaDinamico: false };
+  const cfg = { ...CONFIG_PADRAO, perfilId: "otimizado", slaDinamico: false, tempoPreparoMin: 0 };
   const dist = provedorLinhaReta(cfg.fatorCorrecao).distanciaKm;
 
   it("nunca viola restrição dura e atende ao menos tantas notas de prioridade 1–2 quanto a regra de prioridade", () => {
