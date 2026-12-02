@@ -1,9 +1,8 @@
 import { useEffect } from "react";
 import { toast } from "sonner";
 import type { LatLng } from "@/lib/domain/types";
-import { obterMatriz } from "@/lib/travel/cliente";
-import { chavePonto } from "@/lib/travel/tipos";
-import { infoViagemFn, matrizViagemFn } from "@/lib/travel/viagem.functions";
+import { matrizCobre, obterMatriz } from "@/lib/travel/cliente";
+import { buscarMatrizServidor, infoViagemFn } from "@/lib/travel/viagem.functions";
 import { provedorEfetivo, useAppStore } from "@/store/useAppStore";
 
 /**
@@ -34,13 +33,10 @@ export function useMatrizAutomatica(): void {
     const provedor = provedorEscolhido;
     if (!provedor || provedor === "linha_reta" || !dataset) return;
     const pontos: LatLng[] = [...equipes.map((e) => e.base), ...dataset.paradas];
-    if (matriz?.provedor === provedor) {
-      const tem = new Set(matriz.matriz.pontos.map(chavePonto));
-      if (pontos.every((p) => tem.has(chavePonto(p)))) return;
-    }
+    if (matrizCobre(matriz, provedor, pontos)) return;
     let cancelado = false;
     const cfg = useAppStore.getState().cfg;
-    void obterMatriz(pontos, provedor, cfg, (p) => matrizViagemFn({ data: p })).then((md) => {
+    void obterMatriz(pontos, provedor, cfg, buscarMatrizServidor).then((md) => {
       if (cancelado) return;
       useAppStore.getState().setMatrizViagem(md);
       if (md.aviso) toast.warning("Tempo de viagem", { description: md.aviso });

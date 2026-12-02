@@ -41,6 +41,7 @@ export function exportarExcel(opts: {
       KM_Total: r1(r.metricas.kmTotal),
       KM_Max: r.equipe.kmMax,
       Tempo_Servico_Min: Math.round(r.metricas.servicoMin),
+      Tempo_Montar_Cena_Min: Math.round(r.metricas.preparoMin),
       Tempo_Deslocamento_Min: Math.round(r.metricas.deslocamentoMin),
       Tempo_Total_Min: Math.round(r.metricas.tempoTotalMin),
       Jornada_Horas: r.equipe.jornadaHoras,
@@ -54,6 +55,9 @@ export function exportarExcel(opts: {
         .filter(Boolean)
         .join(", "),
     }));
+  const soma = (
+    k: "Tempo_Servico_Min" | "Tempo_Montar_Cena_Min" | "Tempo_Deslocamento_Min" | "Tempo_Total_Min",
+  ) => resumo.reduce((s, r) => s + r[k], 0);
   const wsResumo = XLSX.utils.json_to_sheet(resumo);
   XLSX.utils.sheet_add_aoa(
     wsResumo,
@@ -64,6 +68,15 @@ export function exportarExcel(opts: {
       ["Distância", `Linha reta × ${cfg.fatorCorrecao}`],
       ["Velocidade média (km/h)", cfg.velocidadeKmh],
       ["Volta à base", cfg.retornarBase ? "Sim" : "Não"],
+      ["Montar a cena (min por equipamento)", cfg.tempoPreparoMin ?? 0],
+      [],
+      ["Fechamento geral"],
+      ["Paradas (equipamentos)", resumo.reduce((s, r) => s + r.Paradas, 0)],
+      ["Serviços (notas)", resumo.reduce((s, r) => s + r.Servicos, 0)],
+      ["Tempo de serviço (min)", soma("Tempo_Servico_Min")],
+      ["Tempo de montar as cenas (min)", soma("Tempo_Montar_Cena_Min")],
+      ["Tempo de deslocamento (min)", soma("Tempo_Deslocamento_Min")],
+      ["Tempo total (min)", soma("Tempo_Total_Min")],
       ["Não atendidas", naoAtendidas.length],
     ],
     { origin: -1 },
@@ -96,6 +109,7 @@ export function exportarExcel(opts: {
       [
         [],
         ["KM total", r1(r.metricas.kmTotal)],
+        ["Tempo de montar as cenas (min)", Math.round(r.metricas.preparoMin)],
         ["Tempo total (min)", Math.round(r.metricas.tempoTotalMin)],
         ["Término previsto", minParaHoraSafe(r.metricas.fimMin)],
       ],

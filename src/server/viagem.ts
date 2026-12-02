@@ -3,14 +3,15 @@
  *
  * Variáveis de ambiente (veja .env.example):
  *   TRAVEL_PROVIDER, ORS_API_KEY, ORS_MATRIZ_POR_DIA, ORS_MATRIZ_POR_MINUTO,
- *   ORS_MATRIZ_MAX_ELEMENTOS, OSRM_URL, OSRM_MAX_TABELA, TRAVEL_CACHE_DIR.
+ *   ORS_MATRIZ_MAX_ELEMENTOS, ORS_MATRIZ_RAIO_KM, OSRM_URL, OSRM_MAX_TABELA,
+ *   OSRM_MATRIZ_RAIO_KM, TRAVEL_CACHE_DIR.
  *
  * Cache agressivo: cada par consultado é guardado em <TRAVEL_CACHE_DIR>/pares-<provedor>.json
  * e reaproveitado em todas as roteirizações seguintes (os provedores gratuitos não têm
  * trânsito, então o par não expira por horário). O consumo diário da cota do ORS fica em
  * cota-ors.json para sobreviver a reinícios.
  */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { LatLng } from "@/lib/domain/types";
 import { env, num } from "./env";
@@ -59,6 +60,42 @@ function provedorRemoto(id: ProvedorViagemId): TravelTimeProvider | null {
   return null;
 }
 
+// --- gravação em disco: atômica (arquivo temporário + rename) e uma de cada vez por arquivo ---
+const filasGravacao = new Map<string, Promise<void>>();
+
+/** Grava JSON sem deixar o arquivo pela metade se duas roteirizações gravarem juntas. */
+function gravarJson(nome: string, dados: unknown): Promise<void> {
+  const anterior = filasGravacao.get(nome) ?? Promise.resolve();
+  const proxima = anterior.then(async () => {
+    await mkdir(pastaCache(), { recursive: true });
+    const destino = path.join(pastaCache(), nome);
+    const temp = `${destino}.${process.pid}.tmp`;
+    const texto = JSON.stringify(dados);
+    try {
+      await writeFile(temp, texto);
+      await rename(temp, destino);
+    } catch {
+      // Windows pode recusar o rename com o arquivo aberto (antivírus/indexador): grava direto.
+      await writeFile(destino, texto);
+    }
+  });
+  const segura = proxima.catch(() => undefined);
+  filasGravacao.set(nome, segura);
+  return proxima;
+}
+
+/** Uma matriz por vez por provedor: a segunda chamada aproveita o cache da primeira e não gasta cota. */
+const filasMatriz = new Map<string, Promise<unknown>>();
+function emFila<T>(id: string, fn: () => Promise<T>): Promise<T> {
+  const anterior = filasMatriz.get(id) ?? Promise.resolve();
+  const proxima = anterior.then(fn, fn);
+  filasMatriz.set(
+    id,
+    proxima.catch(() => undefined),
+  );
+  return proxima;
+}
+
 // --- cache em disco (um arquivo por provedor, carregado sob demanda) ---
 const caches = new Map<
   string,
@@ -89,9 +126,8 @@ async function abrirCache(id: string) {
     cache,
     salvar: async () => {
       if (!ref.sujo) return;
-      await mkdir(pastaCache(), { recursive: true });
-      await writeFile(path.join(pastaCache(), `pares-${id}.json`), JSON.stringify(ref.dados));
       ref.sujo = false;
+      await gravarJson(`pares-${id}.json`, ref.dados);
     },
   };
 }
@@ -118,8 +154,7 @@ async function obterLimitadorOrs(): Promise<LimitadorCota> {
 
 async function salvarCota() {
   if (!limitadorOrs) return;
-  await mkdir(pastaCache(), { recursive: true });
-  await writeFile(path.join(pastaCache(), "cota-ors.json"), JSON.stringify(limitadorOrs.estado));
+  await gravarJson("cota-ors.json", limitadorOrs.estado);
 }
 
 export async function infoViagem(): Promise<InfoViagem> {
@@ -167,7 +202,11 @@ export interface RespostaMatriz {
   aviso?: string;
 }
 
-export async function matrizServidor(
+export function matrizServidor(id: ProvedorViagemId, pontos: LatLng[]): Promise<RespostaMatriz> {
+  return emFila(id, () => calcularMatrizServidor(id, pontos));
+}
+
+async function calcularMatrizServidor(
   id: ProvedorViagemId,
   pontos: LatLng[],
 ): Promise<RespostaMatriz> {
@@ -177,39 +216,36 @@ export async function matrizServidor(
   const { cache, salvar } = await abrirCache(id);
   const limitador = id === "ors" ? await obterLimitadorOrs() : undefined;
   try {
-    const r = await calcularMatriz(pontos, provedor, cache, limitador);
-    return {
+    // Pares além do raio (padrão 150 km no ORS) usam linha reta: nenhuma equipe faz esses
+    // trajetos e consultá-los gastaria a cota diária num estado inteiro.
+    const raioMaxKm =
+      id === "ors"
+        ? num("ORS_MATRIZ_RAIO_KM", 150)
+        : Number(env("OSRM_MATRIZ_RAIO_KM")) || undefined;
+    // Cota esgotada, rede instável ou erro do serviço no meio: devolve o que já tem (cache +
+    // blocos que chegaram nesta chamada); o restante cai na linha reta no navegador.
+    const r = await calcularMatriz(pontos, provedor, cache, limitador, {
+      raioMaxKm,
+      parcialNoErro: true,
+    });
+    const resposta: RespostaMatriz = {
       matriz: r.matriz,
       provedor: id,
       requisicoes: r.requisicoes,
       paresDoCache: r.paresDoCache,
     };
-  } catch (e) {
-    if (e instanceof ErroCota) {
-      // Devolve o que estiver no cache; o restante cai na linha reta no navegador.
-      const parcial = await calcularMatriz(
-        pontos,
-        {
-          ...provedor,
-          calcular: async (o, d) => ({
-            km: o.map(() => d.map(() => null)),
-            min: o.map(() => d.map(() => null)),
-          }),
-        },
-        { get: cache.get, set: () => {} },
-      );
-      return {
-        matriz: parcial.matriz,
-        provedor: id,
-        requisicoes: 0,
-        paresDoCache: parcial.paresDoCache,
-        aviso: e.message,
-      };
+    if (r.erro !== undefined) {
+      const n = r.matriz.pontos.length;
+      const motivo = r.erro instanceof Error ? r.erro.message : String(r.erro);
+      resposta.aviso =
+        r.erro instanceof ErroCota
+          ? motivo
+          : `${motivo} ${r.paresDoCache + r.paresNovos} de ${n * (n - 1)} trechos vieram do cache; o restante usa linha reta.`;
     }
-    throw e;
+    return resposta;
   } finally {
-    await salvar();
-    await salvarCota();
+    await salvar().catch(() => undefined);
+    await salvarCota().catch(() => undefined);
   }
 }
 
@@ -269,12 +305,7 @@ export async function tracadoServidor(id: ProvedorViagemId, pontos: LatLng[]): P
   const limitador = id === "ors" ? await obterLimitadorRotasOrs() : undefined;
   const g = await tracarRota(provedor, pontos, limitador ? () => limitador.consumir() : undefined);
   cache[chave] = codificar(g);
-  await mkdir(pastaCache(), { recursive: true });
-  await writeFile(path.join(pastaCache(), `tracados-${id}.json`), JSON.stringify(cache));
-  if (limitador)
-    await writeFile(
-      path.join(pastaCache(), "cota-ors-rotas.json"),
-      JSON.stringify(limitador.estado),
-    );
+  await gravarJson(`tracados-${id}.json`, cache).catch(() => undefined);
+  if (limitador) await gravarJson("cota-ors-rotas.json", limitador.estado).catch(() => undefined);
   return g;
 }

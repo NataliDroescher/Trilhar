@@ -5,13 +5,22 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { LatLng } from "@/lib/domain/types";
+import { compactarMatriz, expandirMatriz } from "./transporte";
+import type { MatrizViagem } from "./tipos";
+
+/**
+ * Máximo de pontos por matriz. Compactada, a matriz de 1.500 pontos tem ~24 MB e cabe no
+ * limite de 32 MB da resposta de server function; acima disso o navegador usa linha reta.
+ */
+export const MAX_PONTOS_MATRIZ = 1500;
 
 const esquemaMatriz = z.object({
   provedor: z.enum(["ors", "osrm"]),
   pontos: z
     .array(z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }))
     .min(1)
-    .max(1500),
+    .max(MAX_PONTOS_MATRIZ),
 });
 
 export const infoViagemFn = createServerFn({ method: "GET" }).handler(async () => {
@@ -23,8 +32,23 @@ export const matrizViagemFn = createServerFn({ method: "POST" })
   .validator(esquemaMatriz)
   .handler(async ({ data }) => {
     const { matrizServidor } = await import("@/server/viagem");
-    return matrizServidor(data.provedor, data.pontos);
+    const r = await matrizServidor(data.provedor, data.pontos);
+    // Compacta: como arrays de números, matrizes grandes estouram o limite de serialização.
+    return { ...r, matriz: compactarMatriz(r.matriz) };
   });
+
+/** Pede a matriz ao servidor e já devolve no formato que o motor usa. */
+export async function buscarMatrizServidor(p: {
+  provedor: "ors" | "osrm";
+  pontos: LatLng[];
+}): Promise<{ matriz: MatrizViagem; requisicoes: number; aviso?: string }> {
+  const r = await matrizViagemFn({ data: p });
+  return {
+    matriz: expandirMatriz(r.matriz),
+    requisicoes: r.requisicoes,
+    ...(r.aviso ? { aviso: r.aviso } : {}),
+  };
+}
 
 export const tracadoRotaFn = createServerFn({ method: "POST" })
   .validator(

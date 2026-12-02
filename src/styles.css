@@ -81,7 +81,7 @@
   --card-foreground: oklch(0.22 0.025 245);
   --popover: oklch(0.995 0.002 85);
   --popover-foreground: oklch(0.22 0.025 245);
-  --primary: oklch(0.43 0.085 205);
+  --primary: oklch(0.47 0.095 205); /* Trilhar verde-azulado #0B96A6 (escurecido p/ contraste) */
   --primary-foreground: oklch(0.985 0.005 200);
   --secondary: oklch(0.935 0.012 200);
   --secondary-foreground: oklch(0.3 0.05 210);
@@ -89,8 +89,8 @@
   --muted-foreground: oklch(0.5 0.02 245);
   --accent: oklch(0.93 0.025 200);
   --accent-foreground: oklch(0.28 0.05 210);
-  --signal: oklch(0.8 0.155 75);
-  --signal-foreground: oklch(0.25 0.05 60);
+  --signal: oklch(0.68 0.15 155); /* Trilhar verde #2EAD6B */
+  --signal-foreground: oklch(0.99 0 0);
   --destructive: oklch(0.56 0.21 27);
   --destructive-foreground: oklch(0.985 0.005 27);
   --success: oklch(0.58 0.13 155);
@@ -99,10 +99,10 @@
   --input: oklch(0.87 0.012 85);
   --ring: oklch(0.55 0.09 205);
 
-  --header: oklch(0.25 0.04 220);
+  --header: oklch(0.25 0.07 252); /* Trilhar azul-marinho #052546 */
   --header-foreground: oklch(0.96 0.01 200);
-  --header-muted: oklch(0.72 0.03 210);
-  --header-border: oklch(0.34 0.04 220);
+  --header-muted: oklch(0.76 0.04 215);
+  --header-border: oklch(0.34 0.07 250);
 
   --priority-1: oklch(0.58 0.22 27);
   --priority-2: oklch(0.7 0.18 50);
@@ -152,8 +152,8 @@
   --muted-foreground: oklch(0.68 0.02 225);
   --accent: oklch(0.29 0.035 215);
   --accent-foreground: oklch(0.94 0.01 220);
-  --signal: oklch(0.8 0.15 75);
-  --signal-foreground: oklch(0.2 0.04 60);
+  --signal: oklch(0.7 0.15 155);
+  --signal-foreground: oklch(0.16 0.04 160);
   --destructive: oklch(0.66 0.2 25);
   --destructive-foreground: oklch(0.98 0.005 25);
   --success: oklch(0.7 0.14 155);
@@ -162,10 +162,10 @@
   --input: oklch(0.33 0.022 235);
   --ring: oklch(0.65 0.1 200);
 
-  --header: oklch(0.13 0.015 235);
+  --header: oklch(0.16 0.045 252);
   --header-foreground: oklch(0.95 0.01 210);
   --header-muted: oklch(0.65 0.02 220);
-  --header-border: oklch(0.26 0.02 235);
+  --header-border: oklch(0.27 0.05 250);
 
   --team-1: #00e5ff;
   --team-2: #ff3dbb;
@@ -374,4 +374,12 @@
     background: white;
     color: black;
   }
+}
+
+/* Marca Trilhar: "har" no degradê verde-azulado → verde do logo. */
+.marca-degrade {
+  background: linear-gradient(90deg, #0b96a6, #2ead6b);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }

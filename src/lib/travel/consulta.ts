@@ -17,10 +17,19 @@ export interface ConsultaMatriz {
 export function consultarMatriz(matriz: MatrizViagem, reserva: ViagemFn): ConsultaMatriz {
   const indice = new Map<string, number>();
   matriz.pontos.forEach((p, i) => indice.set(chavePonto(p), i));
+  // O motor consulta milhões de vezes os mesmos objetos (bases e paradas): guarda o índice de
+  // cada objeto para não montar a chave de texto a cada consulta.
+  const porObjeto = new WeakMap<LatLng, number | undefined>();
+  const indiceDe = (p: LatLng) => {
+    if (porObjeto.has(p)) return porObjeto.get(p);
+    const i = indice.get(chavePonto(p));
+    porObjeto.set(p, i);
+    return i;
+  };
   let faltantes = 0;
   const buscar = (a: LatLng, b: LatLng) => {
-    const i = indice.get(chavePonto(a));
-    const j = indice.get(chavePonto(b));
+    const i = indiceDe(a);
+    const j = indiceDe(b);
     if (i === undefined || j === undefined) return null;
     const km = matriz.km[i]?.[j];
     const min = matriz.min[i]?.[j];
@@ -29,7 +38,10 @@ export function consultarMatriz(matriz: MatrizViagem, reserva: ViagemFn): Consul
       : { km, min };
   };
   const viagem: ViagemFn = (a, b, partida) => {
-    if (chavePonto(a) === chavePonto(b)) return { km: 0, min: 0 };
+    if (a === b) return { km: 0, min: 0 };
+    const i = indiceDe(a);
+    if (i !== undefined && i === indiceDe(b)) return { km: 0, min: 0 };
+    if (i === undefined && chavePonto(a) === chavePonto(b)) return { km: 0, min: 0 };
     const r = buscar(a, b);
     if (r) return r;
     faltantes++;

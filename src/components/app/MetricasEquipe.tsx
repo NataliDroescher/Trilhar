@@ -40,7 +40,7 @@ export function MetricasEquipe({
       pct: m.tempoTotalMin / Math.max(1, equipe.jornadaHoras * 60 - reservaMin),
     },
   ];
-  const esperaMin = Math.max(0, m.tempoTotalMin - m.servicoMin - m.deslocamentoMin);
+  const esperaMin = Math.max(0, m.tempoTotalMin - m.servicoMin - m.preparoMin - m.deslocamentoMin);
   return (
     <div>
       <div className={cn("grid grid-cols-3 gap-2", compacto && "gap-1.5")}>
@@ -82,6 +82,11 @@ export function MetricasEquipe({
         <span>
           Serviço <b className="tabular text-foreground">{fmtDuracao(m.servicoMin)}</b>
         </span>
+        {m.preparoMin > 0 && (
+          <span title="Montar a cena: uma vez por equipamento visitado">
+            Cena <b className="tabular text-foreground">{fmtDuracao(m.preparoMin)}</b>
+          </span>
+        )}
         <span>
           Trajeto <b className="tabular text-foreground">{fmtDuracao(m.deslocamentoMin)}</b>
         </span>

@@ -31,6 +31,47 @@ export class ErroProvedor extends Error {
   }
 }
 
+export interface OpcoesRede {
+  /** Tempo máximo de cada tentativa (ms). */
+  timeoutMs?: number;
+  /** Total de tentativas para falhas de rede, tempo esgotado e 502/503/504. */
+  tentativas?: number;
+  /** Espera entre tentativas (injetável nos testes). */
+  esperar?: (ms: number) => Promise<void>;
+}
+
+const TRANSITORIOS = new Set([502, 503, 504]);
+
+/**
+ * fetch com tempo limite e novas tentativas. Rede oscilando (troca de Wi-Fi, VPN,
+ * ERR_NETWORK_CHANGED) não deve derrubar a roteirização nem deixá-la presa esperando
+ * uma resposta que nunca chega. Erros definitivos (4xx, 429) voltam na primeira resposta.
+ */
+export function comTentativas(f: Fetch, nome: string, opts: OpcoesRede = {}): Fetch {
+  const timeoutMs = opts.timeoutMs ?? 45_000;
+  const tentativas = Math.max(1, opts.tentativas ?? 3);
+  const esperar = opts.esperar ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  return (async (url: string, init?: RequestInit) => {
+    let ultimo: unknown;
+    for (let t = 1; t <= tentativas; t++) {
+      try {
+        const res = await f(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+        if (!TRANSITORIOS.has(res.status) || t === tentativas) return res;
+        ultimo = new Error(`respondeu ${res.status}`);
+      } catch (e) {
+        ultimo = e;
+      }
+      await esperar(1000 * t * t);
+    }
+    const tempo = (ultimo as { name?: string } | null)?.name === "TimeoutError";
+    throw new ErroProvedor(
+      tempo
+        ? `${nome}: sem resposta em ${Math.round(timeoutMs / 1000)} s (rede lenta ou serviço fora do ar).`
+        : `${nome}: falha de rede (${ultimo instanceof Error ? ultimo.message : String(ultimo)}). Verifique a conexão.`,
+    );
+  }) as Fetch;
+}
+
 export function provedorLinhaRetaMatriz(
   fatorCorrecao: number,
   velocidadeKmh: number,
@@ -58,8 +99,9 @@ export function provedorOrs(opts: {
   perfil?: string;
   /** Base da API. api.openrouteservice.org foi desligado em 28/09/2026; o atual é api.heigit.org. */
   urlBase?: string | undefined;
+  rede?: OpcoesRede;
 }): TravelTimeProvider {
-  const f = opts.fetch ?? fetch;
+  const f = comTentativas(opts.fetch ?? fetch, "OpenRouteService", opts.rede);
   const perfil = opts.perfil ?? "driving-car";
   const base = (opts.urlBase ?? URL_ORS_PADRAO).replace(/\/+$/, "");
   return {
@@ -144,8 +186,9 @@ export function provedorOsrm(opts: {
   fetch?: Fetch;
   maxTabela?: number;
   perfil?: string;
+  rede?: OpcoesRede;
 }): TravelTimeProvider {
-  const f = opts.fetch ?? fetch;
+  const f = comTentativas(opts.fetch ?? fetch, "OSRM", opts.rede);
   const base = opts.url.replace(/\/+$/, "");
   const perfil = opts.perfil ?? "driving";
   return {

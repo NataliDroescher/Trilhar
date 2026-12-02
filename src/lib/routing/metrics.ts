@@ -20,6 +20,8 @@ export interface MetricasRota {
   retornoKm: number;
   deslocamentoMin: number;
   servicoMin: number;
+  /** Tempo de montar a cena (uma vez por parada). Faz parte do tempo total. */
+  preparoMin: number;
   tempoTotalMin: number;
   inicioMin: number;
   fimMin: number;
@@ -43,6 +45,12 @@ export function minParaHora(min: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
+/** Minutos para montar a cena em cada visita (cfg.tempoPreparoMin; 0 se ausente ou inválido). */
+export function preparoPorVisita(cfg: Pick<Configuracao, "tempoPreparoMin">): number {
+  const t = cfg.tempoPreparoMin;
+  return typeof t === "number" && Number.isFinite(t) && t > 0 ? t : 0;
+}
+
 export function contarServicos(paradas: Parada[]): number {
   return paradas.reduce((s, p) => s + p.notas.length, 0);
 }
@@ -60,6 +68,8 @@ export function calcularMetricas(
   let km = 0;
   let deslocamento = 0;
   let servico = 0;
+  let preparo = 0;
+  const preparoVisita = preparoPorVisita(cfg);
   const trechos: Trecho[] = [];
   for (const p of paradas) {
     const d = dist(atual, p);
@@ -68,8 +78,9 @@ export function calcularMetricas(
     deslocamento += t;
     relogio += t;
     const chegada = relogio;
-    relogio += p.tempoMin;
+    relogio += preparoVisita + p.tempoMin;
     servico += p.tempoMin;
+    preparo += preparoVisita;
     trechos.push({
       idEquipamento: p.id,
       distanciaKm: d,
@@ -88,7 +99,7 @@ export function calcularMetricas(
     relogio += t;
   }
   const servicos = contarServicos(paradas);
-  const tempoTotal = deslocamento + servico;
+  const tempoTotal = deslocamento + servico + preparo;
   return {
     paradas: paradas.length,
     servicos,
@@ -96,6 +107,7 @@ export function calcularMetricas(
     retornoKm,
     deslocamentoMin: deslocamento,
     servicoMin: servico,
+    preparoMin: preparo,
     tempoTotalMin: tempoTotal,
     inicioMin,
     fimMin: relogio,

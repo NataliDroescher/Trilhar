@@ -72,9 +72,11 @@ export function PainelRoteiros() {
           km: t.km + r.metricas.kmTotal,
           p: t.p + r.paradas.length,
           servico: t.servico + r.metricas.servicoMin,
+          cena: t.cena + r.metricas.preparoMin,
           trajeto: t.trajeto + r.metricas.deslocamentoMin,
+          total: t.total + r.metricas.tempoTotalMin,
         }),
-        { s: 0, km: 0, p: 0, servico: 0, trajeto: 0 },
+        { s: 0, km: 0, p: 0, servico: 0, cena: 0, trajeto: 0, total: 0 },
       ),
     [visiveis],
   );
@@ -101,8 +103,16 @@ export function PainelRoteiros() {
           <b className="tabular text-foreground">{totais.s}</b> serviços ·{" "}
           <b className="tabular text-foreground">{fmtKm(totais.km)}</b>
           <br />
-          Serviço <b className="tabular text-foreground">{fmtDuracao(totais.servico)}</b> · trajeto{" "}
-          <b className="tabular text-foreground">{fmtDuracao(totais.trajeto)}</b>
+          Serviço <b className="tabular text-foreground">{fmtDuracao(totais.servico)}</b>
+          {totais.cena > 0 && (
+            <>
+              {" "}
+              · montar cena <b className="tabular text-foreground">{fmtDuracao(totais.cena)}</b>
+            </>
+          )}{" "}
+          · trajeto <b className="tabular text-foreground">{fmtDuracao(totais.trajeto)}</b>
+          <br />
+          Total <b className="tabular text-foreground">{fmtDuracao(totais.total)}</b>
           <FonteDistancias
             provedor={provedor}
             carregada={matrizViagem?.provedor ?? null}

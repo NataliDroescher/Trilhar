@@ -9,6 +9,7 @@ import { useClimaDoDia } from "@/hooks/useClimaDoDia";
 import { useMatrizAutomatica } from "@/hooks/useMatrizAutomatica";
 import { useAppStore } from "@/store/useAppStore";
 import { Cabecalho } from "./Cabecalho";
+import { Marca } from "./Marca";
 import { PainelNotas } from "./PainelNotas";
 import { PainelRoteiros } from "./PainelRoteiros";
 import { DiagnosticoDialog } from "./DiagnosticoDialog";
@@ -127,6 +128,7 @@ function BoasVindas() {
   return (
     <div className="absolute inset-0 z-[550] grid place-items-center bg-background/55 p-4 backdrop-blur-[3px]">
       <div className="w-full max-w-md rounded-2xl border bg-card p-6 shadow-float">
+        <Marca tamanho="lg" slogan className="mb-5" />
         <div className="mb-1 text-xs font-semibold uppercase tracking-[0.14em] text-primary">
           Programação do dia seguinte
         </div>

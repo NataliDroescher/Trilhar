@@ -9,8 +9,10 @@ import type { ViagemFn } from "@/lib/scheduling/modelo";
 import { aplicarAjustes, type AjustesViagem } from "./ajustes";
 import { consultarMatriz } from "./consulta";
 import { calcularMatriz, type CachePares } from "./matriz";
-import { provedorLinhaRetaMatriz } from "./provedores";
 import { chavePar, chavePonto, type MatrizViagem, type ProvedorViagemId } from "./tipos";
+
+/** Mesmo limite da server function de matriz (viagem.functions.ts). */
+const MAX_PONTOS_MATRIZ = 1500;
 
 const PREFIXO = "roteirizador-notas:viagem:";
 const LIMITE_BYTES = 4_000_000;
@@ -53,19 +55,39 @@ export function limparCacheNavegador(): void {
 
 export interface MatrizDoDia {
   matriz: MatrizViagem;
+  /** Provedor que de fato gerou os números (linha_reta quando o pedido falhou). */
   provedor: ProvedorViagemId;
+  /** Provedor pedido. Uma falha não faz o app pedir de novo em loop: só uma nova roteirização tenta. */
+  pedido?: ProvedorViagemId;
   aviso?: string;
   requisicoes: number;
 }
 
-/** Matriz em linha reta (sem rede). */
-export async function matrizLinhaReta(pontos: LatLng[], cfg: Configuracao): Promise<MatrizDoDia> {
-  const r = await calcularMatriz(
-    pontos,
-    provedorLinhaRetaMatriz(cfg.fatorCorrecao, cfg.velocidadeKmh),
-    { get: () => undefined, set: () => {} },
-  );
-  return { matriz: r.matriz, provedor: "linha_reta", requisicoes: 0 };
+/**
+ * Acima disto, o cache de pares do navegador (localStorage) não compensa: 200 pontos já são
+ * 40 mil pares; 1.200 pontos seriam 1,4 milhão de chaves na memória da aba (trava o mapa).
+ * O servidor mantém o cache completo em disco.
+ */
+const MAX_PONTOS_CACHE_NAVEGADOR = 200;
+
+/**
+ * Linha reta sem montar a matriz: só a lista de pontos. Os pares ausentes caem na estimativa
+ * em linha reta de `montarViagem` (haversine × fator, velocidade média), com os mesmos números
+ * e sem custo de memória mesmo com milhares de pontos.
+ */
+export async function matrizLinhaReta(
+  pontos: LatLng[],
+  _cfg?: Configuracao,
+  pedido?: ProvedorViagemId,
+): Promise<MatrizDoDia> {
+  const unicos = [...new Map(pontos.map((p) => [chavePonto(p), p])).values()];
+  const md: MatrizDoDia = {
+    matriz: { pontos: unicos, km: [], min: [] },
+    provedor: "linha_reta",
+    requisicoes: 0,
+  };
+  if (pedido) md.pedido = pedido;
+  return md;
 }
 
 /**
@@ -82,38 +104,75 @@ export async function obterMatriz(
   }) => Promise<{ matriz: MatrizViagem; requisicoes: number; aviso?: string }>,
 ): Promise<MatrizDoDia> {
   if (provedor === "linha_reta") return matrizLinhaReta(pontos, cfg);
-  const cache = cacheNavegador(provedor);
   const unicos = [...new Map(pontos.map((p) => [chavePonto(p), p])).values()];
-  const completo = unicos.every((a) =>
-    unicos.every((b) => a === b || cache.get(chavePar(provedor, a, b))),
-  );
-  if (completo) {
-    const r = await calcularMatriz(
-      unicos,
-      { id: provedor, nome: provedor, blocoMaximo: 1, calcular: async () => ({ km: [], min: [] }) },
-      cache,
+  if (unicos.length > MAX_PONTOS_MATRIZ)
+    return {
+      ...(await matrizLinhaReta(unicos, cfg, provedor)),
+      aviso: `São ${unicos.length} pontos no dia; o cálculo pelas ruas aceita até ${MAX_PONTOS_MATRIZ}. Usando linha reta.`,
+    };
+  const usarCacheLocal = unicos.length <= MAX_PONTOS_CACHE_NAVEGADOR;
+  const cache = usarCacheLocal ? cacheNavegador(provedor) : null;
+  if (cache) {
+    const completo = unicos.every((a) =>
+      unicos.every((b) => a === b || cache.get(chavePar(provedor, a, b))),
     );
-    return { matriz: r.matriz, provedor, requisicoes: 0 };
+    if (completo) {
+      const r = await calcularMatriz(
+        unicos,
+        {
+          id: provedor,
+          nome: provedor,
+          blocoMaximo: 1,
+          calcular: async () => ({ km: [], min: [] }),
+        },
+        cache,
+      );
+      return { matriz: r.matriz, provedor, pedido: provedor, requisicoes: 0 };
+    }
   }
   try {
-    const r = await buscarNoServidor({ provedor, pontos: unicos });
-    r.matriz.pontos.forEach((a, i) =>
-      r.matriz.pontos.forEach((b, j) => {
-        if (i !== j && r.matriz.km[i]?.[j] != null)
-          cache.set(chavePar(provedor, a, b), [r.matriz.km[i]![j]!, r.matriz.min[i]![j] ?? null]);
-      }),
-    );
-    cache.salvar();
-    const resultado: MatrizDoDia = { matriz: r.matriz, provedor, requisicoes: r.requisicoes };
+    // Uma nova tentativa: a conexão com o servidor local cai quando a rede muda (ERR_NETWORK_CHANGED).
+    const r = await buscarNoServidor({ provedor, pontos: unicos }).catch(async () => {
+      await new Promise((ok) => setTimeout(ok, 1500));
+      return buscarNoServidor({ provedor, pontos: unicos });
+    });
+    if (cache) {
+      r.matriz.pontos.forEach((a, i) =>
+        r.matriz.pontos.forEach((b, j) => {
+          if (i !== j && r.matriz.km[i]?.[j] != null)
+            cache.set(chavePar(provedor, a, b), [r.matriz.km[i]![j]!, r.matriz.min[i]![j] ?? null]);
+        }),
+      );
+      cache.salvar();
+    }
+    const resultado: MatrizDoDia = {
+      matriz: r.matriz,
+      provedor,
+      pedido: provedor,
+      requisicoes: r.requisicoes,
+    };
     if (r.aviso) resultado.aviso = r.aviso;
     return resultado;
   } catch (e) {
-    const linha = await matrizLinhaReta(pontos, cfg);
     return {
-      ...linha,
+      ...(await matrizLinhaReta(unicos, cfg, provedor)),
       aviso: `Não foi possível usar ${provedor.toUpperCase()}: ${e instanceof Error ? e.message : String(e)}. Usando linha reta.`,
     };
   }
+}
+
+/**
+ * A matriz já carregada serve para estes pontos? Vale também a linha reta de reserva de um
+ * pedido que falhou (não pede de novo em loop; a próxima roteirização tenta outra vez).
+ */
+export function matrizCobre(
+  md: MatrizDoDia | null | undefined,
+  provedor: ProvedorViagemId,
+  pontos: LatLng[],
+): md is MatrizDoDia {
+  if (!md || (md.pedido ?? md.provedor) !== provedor) return false;
+  const tem = new Set(md.matriz.pontos.map(chavePonto));
+  return pontos.every((p) => tem.has(chavePonto(p)));
 }
 
 export interface ViagemDoDia {

@@ -23,6 +23,7 @@ import { aplicarRequisitosPorTipo } from "@/lib/excel/visitas";
 import { criarContexto } from "@/lib/scheduling/contexto";
 import { metricasDaRota } from "@/lib/scheduling/metricas";
 import { ordenarEstrito } from "@/lib/scheduling/ordemEstrita";
+import type { PropostaRegiao } from "@/lib/scheduling/roteirizarRegiao";
 import { folgaPorSla } from "@/lib/travel/ajustes";
 import { climaDaPrevisao } from "@/lib/weather/previsao";
 
@@ -47,10 +48,13 @@ export interface Programacao {
 /** Id do perfil de programação (ver src/lib/scheduling/perfis.ts). */
 export type CriterioRoteirizacao = string;
 
-export interface PreviaRoteirizacao {
-  /** Equipamentos da região roteirizada. */
-  ids: string[];
-  antes: { rotas: Rotas; naoAtendidas: NaoAtendida[]; travadas: Record<string, boolean> };
+/**
+ * Prévia do roteiro: o resultado da roteirização já aparece no mapa e no painel, mas só vale
+ * depois de Confirmar. Descartar volta exatamente ao que havia antes.
+ */
+export interface PreviaRoteiro {
+  origem: "automatica" | "selecao";
+  antes: Pick<Estado, "rotas" | "naoAtendidas" | "travadas" | "criterioAtivo" | "opcaoAlternativa">;
 }
 
 export interface AlvoDesenho {
@@ -138,10 +142,18 @@ interface Estado {
    * Prévia da roteirização de uma região: o resultado já aparece no mapa e no painel (e pode ser
    * editado), mas pode ser descartado — volta exatamente ao plano anterior.
    */
-  previa: PreviaRoteirizacao | null;
-  aplicarPrevia: (rotas: Rotas, naoAtendidas: NaoAtendida[], ids: string[]) => void;
+  /** Roteiro em prévia no mapa, aguardando Confirmar/Descartar (persistida). */
+  previa: PreviaRoteiro | null;
   confirmarPrevia: () => void;
   descartarPrevia: () => void;
+  /** Prévia da roteirização da seleção (lista para escolher; não aplicada; não persistida). */
+  propostaRegiao: PropostaRegiao | null;
+  setPropostaRegiao: (p: PropostaRegiao | null) => void;
+  /**
+   * Inclui no roteiro o que foi escolhido na prévia: rotas das equipes editadas (ordem final),
+   * não atendidas da seleção e os ids da seleção que entraram.
+   */
+  incluirRegiao: (rotas: Rotas, naoAtendidas: NaoAtendida[], selecionados: string[]) => void;
   aplicarComparacao: (ativa: OpcaoRoteirizacao, alternativa: OpcaoRoteirizacao) => void;
   alternarComparacao: () => void;
   limparRotas: (somenteNaoTravadas: boolean) => void;
@@ -267,7 +279,7 @@ function avisarLimites(s: Estado, equipeIds: string[]) {
   }
 }
 
-/** Ordena a rota de uma equipe: estrita por prioridade (se configurado) ou menor trajeto ponderado. */
+/** Ordena a rota de uma equipe: estrita por prioridade (se configurado) ou menor trajeto. */
 function ordenarRota(
   s: Estado,
   equipe: Equipe,
@@ -276,7 +288,23 @@ function ordenarRota(
 ): Parada[] {
   return s.cfg.ordemEstritaPrioridade
     ? ordenarEstrito(equipe.base, lista, dist, s.cfg.retornarBase)
-    : otimizarOrdem(equipe.base, lista, dist, s.cfg.retornarBase);
+    : otimizarOrdem(equipe.base, lista, dist, s.cfg.retornarBase, false);
+}
+
+/** Abre a prévia guardando o estado atual (ou mantém a já aberta, com o "antes" original). */
+function comPrevia(s: Estado, origem: PreviaRoteiro["origem"]): PreviaRoteiro {
+  return (
+    s.previa ?? {
+      origem,
+      antes: {
+        rotas: s.rotas,
+        naoAtendidas: s.naoAtendidas,
+        travadas: s.travadas,
+        criterioAtivo: s.criterioAtivo,
+        opcaoAlternativa: s.opcaoAlternativa,
+      },
+    }
+  );
 }
 
 function semIds(rotas: Rotas, ids: Set<string>): Rotas {
@@ -482,30 +510,34 @@ export const useAppStore = create<Estado>()(
           return { rotas, naoAtendidas, abaLateral: "roteiros" };
         }),
       previa: null,
-      aplicarPrevia: (novas, naoAtendidas, ids) =>
+      confirmarPrevia: () => set({ previa: null, selecao: [] }),
+      descartarPrevia: () => set((s) => (s.previa ? { ...s.previa.antes, previa: null } : {})),
+      propostaRegiao: null,
+      setPropostaRegiao: (p) => set({ propostaRegiao: p }),
+      incluirRegiao: (novas, naoAtendidas, selecionados) => {
         set((s) => {
-          const antes = s.previa?.antes ?? {
-            rotas: s.rotas,
-            naoAtendidas: s.naoAtendidas,
-            travadas: s.travadas,
+          const rotas: Rotas = {
+            ...semIds(s.rotas, new Set(Object.values(novas).flat())),
+            ...novas,
           };
-          const rotas: Rotas = { ...s.rotas, ...novas };
           const atribuidas = new Set(Object.values(rotas).flat());
-          const novasNao = new Set(naoAtendidas.map((n) => n.idEquipamento));
+          const daSelecao = new Set(selecionados);
           return {
             rotas,
             naoAtendidas: [
               ...s.naoAtendidas.filter(
-                (n) => !atribuidas.has(n.idEquipamento) && !novasNao.has(n.idEquipamento),
+                (n) => !atribuidas.has(n.idEquipamento) && !daSelecao.has(n.idEquipamento),
               ),
               ...naoAtendidas,
             ],
-            previa: { ids: [...new Set([...(s.previa?.ids ?? []), ...ids])], antes },
+            propostaRegiao: null,
+            previa: comPrevia(s, "selecao"),
+            selecao: [],
             abaLateral: "roteiros",
           };
-        }),
-      confirmarPrevia: () => set({ previa: null, selecao: [] }),
-      descartarPrevia: () => set((s) => (s.previa ? { ...s.previa.antes, previa: null } : {})),
+        });
+        avisarLimites(get(), Object.keys(novas));
+      },
       limparRotas: (somenteNaoTravadas) =>
         set((s) => {
           if (!somenteNaoTravadas)
@@ -537,6 +569,7 @@ export const useAppStore = create<Estado>()(
             naoAtendidas: ativa.naoAtendidas,
             criterioAtivo: ativa.criterio,
             opcaoAlternativa: alternativa,
+            previa: comPrevia(s, "automatica"),
             abaLateral: "roteiros",
           };
         }),
@@ -576,6 +609,7 @@ export const useAppStore = create<Estado>()(
           criterioAtivo: null,
           opcaoAlternativa: null,
           selecao: [],
+          previa: null,
           abaLateral: "roteiros",
         }),
       novaProgramacao: () =>
@@ -587,6 +621,7 @@ export const useAppStore = create<Estado>()(
           criterioAtivo: null,
           opcaoAlternativa: null,
           selecao: [],
+          previa: null,
           equipes: s.equipes,
           reagendadasClima: [],
         })),
@@ -632,6 +667,7 @@ export const useAppStore = create<Estado>()(
         ajustesViagem: s.ajustesViagem,
         requisitosTipo: s.requisitosTipo,
         reagendadasClima: s.reagendadasClima,
+        previa: s.previa,
       }),
     },
   ),

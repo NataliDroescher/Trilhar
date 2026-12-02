@@ -45,6 +45,7 @@ import { AutoRoteirizarDialog } from "./AutoRoteirizarDialog";
 import { EquipesEditor } from "./EquipesEditor";
 import { AbrirDialog, SalvarDialog } from "./ProgramacoesDialogs";
 import { ConfigPopover } from "./ConfigPopover";
+import { Marca, SLOGAN } from "./Marca";
 import { InputArquivos, type InputArquivosHandle } from "./InputArquivos";
 
 export function Cabecalho() {
@@ -88,14 +89,9 @@ export function Cabecalho() {
   return (
     <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-header-border bg-header px-3 py-2 text-header-foreground sm:px-4">
       <div className="flex items-center gap-2.5 pr-2">
-        <div className="grid h-8 w-8 place-items-center rounded-md bg-signal text-signal-foreground">
-          <Route className="h-[18px] w-[18px]" strokeWidth={2.5} />
-        </div>
-        <div className="leading-tight">
-          <div className="font-display text-[15px] font-bold tracking-tight">
-            Roteirizador de Notas
-          </div>
-          <div className="text-[11px] text-header-muted">
+        <Marca />
+        <div className="leading-tight" title={SLOGAN}>
+          <div className="hidden text-[11px] text-header-muted sm:block">
             {fonte ? fonte.nome : "Nenhuma pasta carregada"}
             {programacao.id && ` · ${programacao.nome}`}
           </div>

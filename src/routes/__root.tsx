@@ -74,18 +74,18 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
-    // Replace these placeholders with the app's name and description when first building the app.
-    // Each content route, / included, must still set its own head(). Never add og:image or
-    // twitter:image here: every page without its own would inherit the root's preview image.
+    // Identidade Trilhar: nome, ícones (public/favicon*, apple-touch-icon, icon-*) e manifesto.
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Roteirizador de Notas" },
+      { title: "Trilhar" },
+      { name: "theme-color", content: "#052546" },
+      { name: "application-name", content: "Trilhar" },
       {
         name: "description",
         content: "Programação e roteirização de notas de serviço para equipes de campo.",
       },
-      { property: "og:title", content: "Roteirizador de Notas" },
+      { property: "og:title", content: "Trilhar" },
       {
         property: "og:description",
         content: "Programação e roteirização de notas de serviço para equipes de campo.",
@@ -94,6 +94,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
+      { rel: "icon", href: "/favicon.ico", sizes: "48x48" },
+      { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32.png" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+      { rel: "manifest", href: "/site.webmanifest" },
       {
         rel: "stylesheet",
         href: appCss,

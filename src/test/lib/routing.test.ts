@@ -99,13 +99,13 @@ describe("roteirização automática", () => {
     const ps = [parada("P1", 0.01, 0), parada("P2", 0.02, 0), parada("P3", 0.03, 0)];
     const r = roteirizar({ paradas: ps, equipes: [e], fixas: {}, cfg, dist });
     expect(r.rotas["A"]).toHaveLength(2);
-    expect(r.naoAtendidas).toEqual([{ idEquipamento: expect.any(String), motivo: "Limite de serviços" }]);
+    expect(r.naoAtendidas).toMatchObject([{ idEquipamento: expect.any(String), motivo: "Limite de serviços" }]);
   });
   it("respeita o KM máximo", () => {
     const e = equipe("A", 0, 0, { kmMax: 5 });
     const r = roteirizar({ paradas: [parada("Perto", 0.02, 0), parada("Longe", 0.3, 0)], equipes: [e], fixas: {}, cfg, dist });
     expect(r.rotas["A"]).toEqual(["Perto"]);
-    expect(r.naoAtendidas).toEqual([{ idEquipamento: "Longe", motivo: "Limite de KM" }]);
+    expect(r.naoAtendidas).toMatchObject([{ idEquipamento: "Longe", motivo: "Limite de KM" }]);
   });
   it("respeita a jornada (serviço + deslocamento)", () => {
     const e = equipe("A", 0, 0, { jornadaHoras: 2 });

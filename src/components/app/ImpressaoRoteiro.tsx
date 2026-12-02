@@ -29,6 +29,7 @@ export function ImpressaoRoteiro() {
             {fmtKm(m.kmTotal)} · {fmtDuracao(m.tempoTotalMin)} · {minParaHoraSafe(m.inicioMin)}–
             {minParaHoraSafe(m.fimMin)}
           </div>
+          {m.preparoMin > 0 && <div>inclui {fmtDuracao(m.preparoMin)} para montar as cenas</div>}
         </div>
       </div>
       <table className="w-full border-collapse">

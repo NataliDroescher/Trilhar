@@ -203,7 +203,8 @@ describe("matriz em blocos com cache", () => {
     const { p, chamadas } = falso(3);
     const cache = cacheEmMemoria();
     const r1 = await calcularMatriz(pontos, p, cache);
-    expect(r1.requisicoes).toBe(9);
+    // 3 × 3 blocos, menos o bloco [6] × [6], que só tem a diagonal (nada a consultar)
+    expect(r1.requisicoes).toBe(8);
     expect(chamadas.every(([o, d]) => o <= 3 && d <= 3)).toBe(true);
     expect(cache.tamanho()).toBe(42);
     const r2 = await calcularMatriz(pontos, p, cache);
@@ -294,6 +295,56 @@ describe("provedores remotos (fetch falso)", () => {
     const p = provedorOrs({ apiKey: "x", fetch, maxElementos: 3500 });
     expect(p.blocoMaximo).toBe(59);
     await expect(p.calcular(o, d)).rejects.toBeInstanceOf(ErroCota);
+  });
+
+  it("rede instável: tenta de novo após falha de rede e 503; 4xx e 429 não repetem", async () => {
+    const esperar = vi.fn(async () => {});
+    const ok = () =>
+      new Response(JSON.stringify({ distances: [[1, 2]], durations: [[60, 120]] }), {
+        status: 200,
+      });
+    let n = 0;
+    const instavel = vi.fn(async () => {
+      n++;
+      if (n === 1) throw new TypeError("fetch failed");
+      if (n === 2) return new Response("fora", { status: 503 });
+      return ok();
+    });
+    const r = await provedorOrs({ apiKey: "x", fetch: instavel, rede: { esperar } }).calcular(o, d);
+    expect(r.km).toEqual([[1, 2]]);
+    expect(instavel).toHaveBeenCalledTimes(3);
+    expect(esperar).toHaveBeenCalledTimes(2);
+
+    const cota = vi.fn(async () => new Response("limite", { status: 429 }));
+    await expect(
+      provedorOrs({ apiKey: "x", fetch: cota, rede: { esperar } }).calcular(o, d),
+    ).rejects.toBeInstanceOf(ErroCota);
+    expect(cota).toHaveBeenCalledTimes(1);
+
+    const semRede = vi.fn(async () => {
+      throw new TypeError("fetch failed");
+    });
+    await expect(
+      provedorOsrm({ url: "http://x", fetch: semRede, rede: { esperar } }).calcular(o, d),
+    ).rejects.toThrow(/falha de rede/);
+    expect(semRede).toHaveBeenCalledTimes(3);
+  });
+
+  it("rede instável: requisição sem resposta é abortada pelo tempo limite", async () => {
+    const travada = vi.fn(
+      (_u: string, init?: RequestInit) =>
+        new Promise<Response>((_, rej) =>
+          init?.signal?.addEventListener("abort", () => rej(init.signal!.reason)),
+        ),
+    );
+    await expect(
+      provedorOrs({
+        apiKey: "x",
+        fetch: travada as unknown as typeof fetch,
+        rede: { timeoutMs: 20, tentativas: 2, esperar: async () => {} },
+      }).calcular(o, d),
+    ).rejects.toThrow(/sem resposta/);
+    expect(travada).toHaveBeenCalledTimes(2);
   });
 
   it("OSRM: URL da tabela e conversão de metros/segundos", async () => {
