@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { aplicarRequisitosPorTipo } from "@/lib/excel/visitas";
+import { aplicarLocalizacao } from "@/lib/territorio/localizador";
 import { programar } from "@/lib/scheduling";
 import { criarContexto } from "@/lib/scheduling/contexto";
 import { roteirizarRegiao } from "@/lib/scheduling/roteirizarRegiao";
@@ -34,7 +35,10 @@ export function useRoteirizarRegiao() {
     s.setCarregando(`Roteirizando ${s.selecao.length} equipamento(s)…`);
     await new Promise((r) => setTimeout(r, 30));
     try {
-      const paradas = aplicarRequisitosPorTipo(s.dataset.paradas, s.requisitosTipo);
+      const paradas = aplicarLocalizacao(
+        aplicarRequisitosPorTipo(s.dataset.paradas, s.requisitosTipo),
+        s.localizacoes,
+      );
       const porId = new Map(paradas.map((p) => [p.id, p]));
       const escolhidos = new Set(s.selecao);
       const selecionadas = paradas.filter((p) => escolhidos.has(p.id));

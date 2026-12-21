@@ -28,6 +28,12 @@ export interface LimitesClimaticos {
   semTempestade?: boolean;
   tempMinC?: number;
   tempMaxC?: number;
+  /**
+   * Probabilidade de chuva máxima (%) no horário do serviço. Acima disso a nota não é despachada;
+   * entre 1% e o limite ela é despachada com aviso de chance de chuva (ex.: termografia e
+   * ultrassom, 30%).
+   */
+  probChuvaMaxPct?: number;
 }
 
 /** Requisitos de um tipo de serviço (ou de uma nota específica). */
@@ -71,6 +77,8 @@ export interface CondicaoClimatica {
   rajadaKmh: number;
   tempestade: boolean;
   tempC: number;
+  /** Probabilidade de chuva na hora (%). Ausente = o provedor não informou. */
+  probChuvaPct?: number | undefined;
 }
 
 /** Tempo e distância de um deslocamento. */
@@ -104,6 +112,7 @@ export type CodigoRestricao =
   | "SINCRONISMO"
   | "ACESSO"
   | "REGIAO"
+  | "TERRITORIO"
   | "SEM_EQUIPE";
 
 export interface Violacao {

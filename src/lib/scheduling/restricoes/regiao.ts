@@ -13,7 +13,7 @@ export const restricaoRegiao: RestricaoDura = {
     return {
       codigo: "REGIAO",
       visitaId: visita.id,
-      mensagem: `${recurso.equipe.nome}: a nota está na região de outra equipe (as rotas se cruzariam)`,
+      mensagem: `${recurso.equipe.nome}: a nota está na região ou na cidade/bairro de outra equipe`,
     };
   },
 };

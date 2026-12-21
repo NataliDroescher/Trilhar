@@ -70,3 +70,57 @@ export function trajetoCruzaArea(a: LatLng, b: LatLng, area: Area): boolean {
   }
   return false;
 }
+
+/**
+ * Área como polígonos (anéis [lng, lat] fechados), no formato de `avoid_polygons` do
+ * OpenRouteService: círculo vira um polígono de `lados` lados; via vira um retângulo por trecho.
+ */
+export function areaParaPoligonos(area: Area, lados = 16): [number, number][][] {
+  const fechar = (pts: LatLng[]): [number, number][] => {
+    const anel = pts.map((p) => [p.lng, p.lat] as [number, number]);
+    if (anel.length) anel.push(anel[0]!);
+    return anel;
+  };
+  switch (area.tipo) {
+    case "poligono":
+      return area.pontos.length >= 3 ? [fechar(area.pontos)] : [];
+    case "circulo": {
+      const kx = 111.32 * Math.cos((area.centro.lat * Math.PI) / 180);
+      const pts: LatLng[] = [];
+      for (let i = 0; i < lados; i++) {
+        const t = (2 * Math.PI * i) / lados;
+        pts.push({
+          lat: area.centro.lat + (area.raioKm * Math.sin(t)) / 110.57,
+          lng: area.centro.lng + (area.raioKm * Math.cos(t)) / kx,
+        });
+      }
+      return [fechar(pts)];
+    }
+    case "via": {
+      const meia = Math.max(5, area.larguraM / 2) / 1000;
+      const r: [number, number][][] = [];
+      for (let i = 0; i < area.pontos.length - 1; i++) {
+        const a = area.pontos[i]!;
+        const b = area.pontos[i + 1]!;
+        const kx = 111.32 * Math.cos((a.lat * Math.PI) / 180);
+        const dx = (b.lng - a.lng) * kx;
+        const dy = (b.lat - a.lat) * 110.57;
+        const len = Math.hypot(dx, dy) || 1;
+        // normal unitária × meia largura, de volta para graus
+        const nx = ((-dy / len) * meia) / kx;
+        const ny = ((dx / len) * meia) / 110.57;
+        r.push(
+          fechar([
+            { lat: a.lat + ny, lng: a.lng + nx },
+            { lat: b.lat + ny, lng: b.lng + nx },
+            { lat: b.lat - ny, lng: b.lng - nx },
+            { lat: a.lat - ny, lng: a.lng - nx },
+          ]),
+        );
+      }
+      if (area.pontos.length === 1)
+        return areaParaPoligonos({ tipo: "circulo", centro: area.pontos[0]!, raioKm: meia }, lados);
+      return r;
+    }
+  }
+}

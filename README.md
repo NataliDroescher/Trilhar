@@ -121,6 +121,28 @@ sozinho quando há cruzamento. Parâmetros em Configurações: critério de equi
 distância), tolerância (padrão 15%), raio máximo (padrão 90 km) e máximo de tentativas de reparo
 (padrão 50).
 
+### Uma equipe por cidade no dia (exclusividade de cidade/bairro)
+
+Regra da operação (`territorio.ts`), ligada por padrão em Configurações:
+
+- duas equipes nunca atendem a **mesma cidade** no mesmo dia; nas cidades marcadas em
+  Configurações → "Cidades divididas por bairro" (ex.: Porto Alegre, Caxias do Sul), a regra é
+  por **bairro**: equipes diferentes dividem a cidade, nunca o bairro;
+- sair da mesma base e passar pela mesma avenida a caminho é permitido: conta só o lugar onde a
+  nota é **atendida**;
+- as equipes não têm cidade fixa: o dono de cada cidade/bairro é escolhido a cada programação
+  (a equipe cuja região já concentra mais carga ali, P1 pesando mais; travadas e o que já foi
+  atendido no dia têm preferência);
+- se a dona não comporta a nota, ela fica **sem atender** ("Cidade/bairro de outra equipe") —
+  nunca vai para outra equipe; a conferência final tira de rota qualquer violação;
+- equipe que fica sem nenhuma nota gera **aviso** (na prévia e no painel de roteiros).
+
+Cidade e bairro vêm da coordenada do equipamento (`src/lib/territorio/`, `src/server/territorio.ts`):
+municípios pela malha gratuita do **IBGE** (API de malhas, guardada em `.cache/territorio/`);
+bairros pela "Malha de Bairros (Censo 2022)" do IBGE quando convertida para GeoJSON
+(`BAIRROS_GEOJSON`), senão pelo **OpenStreetMap** (Nominatim, 1 consulta/s, cada ponto guardado).
+Equipamento sem cidade conhecida não entra na regra.
+
 ### Robustez do roteiro
 
 - **SLA dinâmico** (`sla.ts`, perfil Otimizado): prioridade efetiva = prioridade cadastrada − bônus
@@ -231,7 +253,32 @@ provedor: **Open-Meteo** (sem chave), consultado pelo servidor.
   `dados/evidencias-clima.json` (servidor). Com horário (ex.: enviado pelo futuro app da equipe
   via `registrarClimaExecucaoFn`) guarda a hora; só com a data (planilha) guarda o pior caso do
   dia. A API cobre até ~3 meses para trás.
+- **Termografia e ultrassom** (pelo nome do tipo de serviço): nenhuma chuva. Chance de chuva
+  acima de **30%** no horário bloqueia; de 1% a 30% a nota sai com **aviso de chance de chuva**.
+  Os demais serviços saem mesmo com chuva forte. O limite pode ser mudado por tipo em
+  Cadastros → Tipos de serviço ("Chance de chuva máx.").
+- **Alerta de chuva intensa** (qualquer serviço, não bloqueia): "Atenção" com ≥ 10 mm/h e chance
+  ≥ 60% no horário; "Alerta" com ≥ 20 mm/h ou ≥ 50 mm no dia (nível amarelo do INMET).
+  Aparece em "Roteiros por equipe". A previsão passa a ser consultada para todas as visitas.
+- **Próximo dia bom**: nota barrada pelo clima mostra o primeiro dia dos próximos 7 com horário
+  aceitável (Open-Meteo, uma chamada por área cobre o período). Ela continua pendente e entra
+  na programação daquele dia pela prioridade normal.
 - Dados de tempo: Open-Meteo.com (CC BY 4.0).
+
+## Vias fechadas
+
+- **Leitura automática**: o servidor lê o mapa público de rodovias com alteração de fluxo do RS
+  (Google My Maps alimentado por DAER, PRF, DNIT, EGR e Brigada Militar) em KML, ao abrir e a
+  cada 15 minutos (`BLOQUEIOS_KML_URL`, `nenhum` desliga). Pontos viram áreas de 300 m, linhas
+  viram faixas de 60 m; "liberado" é ignorado, "parcial/meia pista/pare e siga" vira lentidão.
+  Os bloqueios automáticos são trocados a cada leitura; os cadastrados à mão ficam.
+- **Desvio real**: trechos das rotas que atravessam um bloqueio são recalculados pelo
+  OpenRouteService com `avoid_polygons` (gratuito, `ORS_API_KEY`); tempo, km e alertas passam a
+  usar a rota de verdade, e o traçado no mapa contorna a área. O OSRM não aceita áreas a evitar:
+  com ele, o desvio usa o ORS se houver chave, senão a estimativa em minutos do bloqueio.
+- **Replanejar durante o dia**: em "Roteiros por equipe", quando a programação é de hoje,
+  "Replanejar a partir de agora" mantém o que já foi feito (pela linha do tempo), recomeça cada
+  equipe de onde ela está e refaz o resto com as vias, o clima e as cidades já atendidas no dia.
 
 ## Cadastros (botão "Cadastros" no cabeçalho)
 

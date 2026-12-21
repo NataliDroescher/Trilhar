@@ -15,6 +15,13 @@ import type { MatrizViagem } from "./tipos";
  */
 export const MAX_PONTOS_MATRIZ = 1500;
 
+const pontoZ = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
+/** Anel de polígono [lng, lat] (área a evitar). */
+const anel = z
+  .array(z.tuple([z.number(), z.number()]))
+  .min(4)
+  .max(500);
+
 const esquemaMatriz = z.object({
   provedor: z.enum(["ors", "osrm"]),
   pontos: z
@@ -58,9 +65,31 @@ export const tracadoRotaFn = createServerFn({ method: "POST" })
         .array(z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }))
         .min(2)
         .max(300),
+      evitar: z.array(anel).max(200).optional(),
     }),
   )
   .handler(async ({ data }) => {
     const { tracadoServidor } = await import("@/server/viagem");
-    return tracadoServidor(data.provedor, data.pontos);
+    return tracadoServidor(data.provedor, data.pontos, data.evitar);
+  });
+
+/** Desvio real (pelas ruas, contornando os bloqueios) dos trechos que atravessam vias fechadas. */
+export const desviosFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      trechos: z.array(z.object({ a: pontoZ, b: pontoZ })).max(2000),
+      evitar: z.array(anel).max(200),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { desviosServidor } = await import("@/server/viagem");
+    return desviosServidor(data.trechos, data.evitar);
+  });
+
+/** Interdições lidas do mapa público (KML). `forcar` ignora o cache de 15 minutos. */
+export const bloqueiosMapaFn = createServerFn({ method: "POST" })
+  .validator(z.object({ forcar: z.boolean().optional() }))
+  .handler(async ({ data }) => {
+    const { bloqueiosDoMapa } = await import("@/server/bloqueios");
+    return bloqueiosDoMapa(data.forcar ?? false);
   });

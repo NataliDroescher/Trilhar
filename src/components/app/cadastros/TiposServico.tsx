@@ -84,7 +84,7 @@ function resumo(r: RequisitosServico | undefined): string {
         ? `materiais: ${r.materiais.map((m) => `${m.quantidade}× ${m.codigo}`).join(", ")}`
         : "",
       c
-        ? `clima: ${[c.chuvaMmHMax !== undefined && `chuva≤${c.chuvaMmHMax}`, c.ventoKmhMax !== undefined && `vento≤${c.ventoKmhMax}`, c.semTempestade && "sem tempestade"].filter(Boolean).join(", ")}`
+        ? `clima: ${[c.chuvaMmHMax !== undefined && `chuva≤${c.chuvaMmHMax}`, c.probChuvaMaxPct !== undefined && `chance de chuva≤${c.probChuvaMaxPct}%`, c.ventoKmhMax !== undefined && `vento≤${c.ventoKmhMax}`, c.semTempestade && "sem tempestade"].filter(Boolean).join(", ")}`
         : "",
       r.equipesNecessarias > 1 ? `${r.equipesNecessarias} equipes` : "",
     ]
@@ -155,6 +155,13 @@ function EditorTipo({
         step={0.5}
         valor={clima.chuvaMmHMax}
         onChange={(v) => setClima("chuvaMmHMax", v)}
+      />
+      <CampoNumero
+        rotulo="Chance de chuva máx."
+        sufixo="%"
+        step={5}
+        valor={clima.probChuvaMaxPct}
+        onChange={(v) => setClima("probChuvaMaxPct", v)}
       />
       <CampoNumero
         rotulo="Vento máx."

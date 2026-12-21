@@ -50,6 +50,7 @@ export const MOTIVO_POR_CODIGO: Record<CodigoRestricao, MotivoNaoAtendida> = {
   SINCRONISMO: "Exige mais de uma equipe",
   ACESSO: "Acesso bloqueado",
   REGIAO: "Sem equipe disponível",
+  TERRITORIO: "Cidade/bairro de outra equipe",
   SEM_EQUIPE: "Sem equipe disponível",
 };
 

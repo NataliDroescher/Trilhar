@@ -39,7 +39,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { corEquipe, fmtDuracao, fmtKm, minParaHoraSafe } from "@/lib/domain/format";
+import { corEquipe, fmtDataIso, fmtDuracao, fmtKm, minParaHoraSafe } from "@/lib/domain/format";
 import type { Equipe, Parada } from "@/lib/domain/types";
 import type { Trecho } from "@/lib/routing/metrics";
 import { temViolacao } from "@/lib/routing/metrics";
@@ -49,11 +49,13 @@ import { cn } from "@/lib/utils";
 import { MetricasEquipe } from "./MetricasEquipe";
 import { PrioridadeBadge } from "./PrioridadeBadge";
 import { RiscoClima } from "./RiscoClima";
+import { AvisosDia } from "./AvisosDia";
 import { BannerPrevia } from "./AcoesRegiao";
 
 export function PainelRoteiros() {
   const roteiros = useRoteiros();
   const naoAtendidas = useAppStore((s) => s.naoAtendidas);
+  const remarcacoes = useAppStore((s) => s.remarcacoesClima);
   const limparRotas = useAppStore((s) => s.limparRotas);
   const definirSelecao = useAppStore((s) => s.definirSelecao);
   const setAba = useAppStore((s) => s.setAbaLateral);
@@ -149,6 +151,7 @@ export function PainelRoteiros() {
       </div>
       <BannerPrevia compacto />
       <RiscoClima />
+      <AvisosDia />
       <div className="space-y-3 p-3">
         {visiveis.map((r) => (
           <CartaoEquipe key={r.equipe.id} roteiro={r} />
@@ -191,6 +194,16 @@ export function PainelRoteiros() {
                     <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10.5px] font-medium">
                       {n.motivo}
                     </span>
+                    {n.motivo === "Restrição climática" && n.idEquipamento in remarcacoes && (
+                      <span
+                        className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10.5px] font-medium text-primary"
+                        title="Próximo dia bom pela previsão; entra na programação desse dia pela prioridade"
+                      >
+                        {remarcacoes[n.idEquipamento]
+                          ? `→ ${fmtDataIso(remarcacoes[n.idEquipamento]!).slice(0, 5)}`
+                          : "sem dia bom em 7 dias"}
+                      </span>
+                    )}
                   </li>
                 );
               })}

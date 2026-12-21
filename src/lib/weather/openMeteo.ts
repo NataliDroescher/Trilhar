@@ -23,6 +23,7 @@ interface RespostaLocal {
     wind_speed_10m: (number | null)[];
     wind_gusts_10m: (number | null)[];
     weather_code: (number | null)[];
+    precipitation_probability?: (number | null)[];
   };
 }
 
@@ -42,16 +43,17 @@ export function provedorOpenMeteo(
     id: "open_meteo",
     nome: "Open-Meteo",
     maxLocais: opts.maxLocais ?? 50,
-    async previsaoHoraria(locais: LatLng[], dia: string) {
+    async previsaoHoraria(locais: LatLng[], dia: string, diaFim?: string) {
       if (!locais.length) return [];
       const q = new URLSearchParams({
         latitude: locais.map((p) => p.lat.toFixed(4)).join(","),
         longitude: locais.map((p) => p.lng.toFixed(4)).join(","),
-        hourly: "temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m,weather_code",
+        hourly:
+          "temperature_2m,precipitation,precipitation_probability,wind_speed_10m,wind_gusts_10m,weather_code",
         wind_speed_unit: "kmh",
         timezone: fuso,
         start_date: dia,
-        end_date: dia,
+        end_date: diaFim ?? dia,
       });
       if (opts.apiKey) q.set("apikey", opts.apiKey);
       const res = await f(`${base}/v1/forecast?${q.toString()}`);
@@ -70,7 +72,9 @@ function converter(r: RespostaLocal): CondicaoHoraria[] {
   if (!h) return [];
   return h.time.map((hora, i) => {
     const codigo = h.weather_code[i] ?? 0;
+    const prob = h.precipitation_probability?.[i];
     return {
+      ...(prob === null || prob === undefined ? {} : { probChuvaPct: prob }),
       hora,
       chuvaMmH: h.precipitation[i] ?? 0,
       ventoKmh: h.wind_speed_10m[i] ?? 0,

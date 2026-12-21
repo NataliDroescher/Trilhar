@@ -5,6 +5,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ARQUIVOS_ESPERADOS } from "@/lib/excel/normalize";
 import { useFonteDados } from "@/hooks/useFonteDados";
+import { useRemarcacaoClima } from "@/hooks/useRemarcacaoClima";
+import { useTerritorio } from "@/hooks/useTerritorio";
+import { useViasFechadas } from "@/hooks/useViasFechadas";
 import { useClimaDoDia } from "@/hooks/useClimaDoDia";
 import { useMatrizAutomatica } from "@/hooks/useMatrizAutomatica";
 import { useAppStore } from "@/store/useAppStore";
@@ -32,6 +35,9 @@ export function Workspace() {
   }, []);
   useMatrizAutomatica();
   useClimaDoDia();
+  useRemarcacaoClima();
+  useTerritorio();
+  useViasFechadas();
 
   return (
     <TooltipProvider delayDuration={250}>

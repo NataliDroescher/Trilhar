@@ -40,9 +40,17 @@ export interface TravelTimeProvider {
   ): Promise<{ km: (number | null)[][]; min: (number | null)[][] }>;
   /** Máximo de pontos por requisição de traçado (rota). */
   maxPontosRota?: number;
-  /** Traçado pelas ruas passando pelos pontos, na ordem (sequência de coordenadas). */
-  tracado?(pontos: LatLng[]): Promise<LatLng[]>;
+  /**
+   * Traçado pelas ruas passando pelos pontos, na ordem (sequência de coordenadas).
+   * `evitar` = polígonos (anéis [lng, lat] fechados) a contornar, quando o provedor aceita.
+   */
+  tracado?(pontos: LatLng[], evitar?: AnelLngLat[]): Promise<LatLng[]>;
+  /** Rota a→b pelas ruas contornando os polígonos (desvio real de vias fechadas). */
+  desvio?(a: LatLng, b: LatLng, evitar: AnelLngLat[]): Promise<{ km: number; min: number }>;
 }
+
+/** Anel fechado de um polígono, em [lng, lat] (GeoJSON). */
+export type AnelLngLat = [number, number][];
 
 /** Chave estável de um ponto (5 casas ≈ 1 m). */
 export function chavePonto(p: LatLng): string {

@@ -1,4 +1,5 @@
 import type { Equipamento, EquipeFonte, Nota, NotaExecutada, Parada } from "@/lib/domain/types";
+import { comRegraClimaPadrao } from "@/lib/weather/regras";
 import type {
   Intervalo,
   JanelaTempo,
@@ -375,7 +376,7 @@ export function construirDataset(planilhas: PlanilhaLida[]): {
       prazoDias: prio.prazo,
       tempoMin: tempo,
     };
-    const req = requisitosPorTipo.get(tKey);
+    const req = comRegraClimaPadrao(tipoServico, requisitosPorTipo.get(tKey));
     if (req) nota.requisitos = req;
     const janela = lerJanela(get("notas", l, "janelaInicio"), get("notas", l, "janelaFim"));
     if (janela === "invalida") horariosInvalidos.push(id);

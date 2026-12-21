@@ -26,6 +26,8 @@ import { ordenarEstrito } from "@/lib/scheduling/ordemEstrita";
 import type { PropostaRegiao } from "@/lib/scheduling/roteirizarRegiao";
 import { folgaPorSla } from "@/lib/travel/ajustes";
 import { climaDaPrevisao } from "@/lib/weather/previsao";
+import { aplicarLocalizacao, type Localizacoes } from "@/lib/territorio/localizador";
+import type { BloqueioViagem, DesvioReal } from "@/lib/travel/ajustes";
 
 export type FonteDados =
   | { tipo: "pasta"; nome: string; handle: unknown }
@@ -108,6 +110,22 @@ interface Estado {
   setProvedorPadraoServidor: (p: "linha_reta" | "ors" | "osrm") => void;
   /** Área sendo desenhada no mapa e o item de ajuste que vai recebê-la. */
   desenhoArea: AlvoDesenho | null;
+
+  /** Cidade e bairro de cada equipamento (pela coordenada; persistido). */
+  localizacoes: Localizacoes;
+  setLocalizacoes: (patch: Localizacoes) => void;
+  /** Próximo dia bom das notas barradas pelo clima (visita → "AAAA-MM-DD" ou null). */
+  remarcacoesClima: Record<string, string | null>;
+  setRemarcacoesClima: (r: Record<string, string | null>) => void;
+  /** Última leitura do mapa público de interdições (não persistida). */
+  infoMapaBloqueios: { obtidoEm: string | null; total: number; aviso?: string | undefined } | null;
+  /** Troca os bloqueios automáticos pelos do mapa atual (os manuais ficam). */
+  substituirBloqueiosAutomaticos: (
+    lista: BloqueioViagem[],
+    info: { obtidoEm: string | null; aviso?: string | undefined },
+  ) => void;
+  /** Junta desvios reais calculados para a assinatura de bloqueios dada. */
+  juntarDesviosReais: (assinatura: string, trechos: Record<string, DesvioReal>) => void;
 
   setAjustesViagem: (patch: Partial<AjustesViagem>) => void;
   setRequisitoTipo: (chave: string, req: RequisitosServico | null) => void;
@@ -258,7 +276,10 @@ function avisarLimites(s: Estado, equipeIds: string[]) {
     folgaViagem: folgaPorSla(s.ajustesViagem.folgaSla, new Date()),
   });
   const porId = new Map(
-    aplicarRequisitosPorTipo(s.dataset?.paradas ?? [], s.requisitosTipo).map((p) => [p.id, p]),
+    aplicarLocalizacao(
+      aplicarRequisitosPorTipo(s.dataset?.paradas ?? [], s.requisitosTipo),
+      s.localizacoes,
+    ).map((p) => [p.id, p]),
   );
   for (const id of new Set(equipeIds)) {
     const e = s.equipes.find((x) => x.id === id);
@@ -358,6 +379,42 @@ export const useAppStore = create<Estado>()(
         }),
       setProvedorPadraoServidor: (provedorPadraoServidor) => set({ provedorPadraoServidor }),
       desenhoArea: null,
+      localizacoes: {},
+      setLocalizacoes: (patch) => set((s) => ({ localizacoes: { ...s.localizacoes, ...patch } })),
+      remarcacoesClima: {},
+      setRemarcacoesClima: (remarcacoesClima) => set({ remarcacoesClima }),
+      infoMapaBloqueios: null,
+      substituirBloqueiosAutomaticos: (lista, info) =>
+        set((s) => {
+          // Mantém o "desligado" que o planejador escolheu para um bloqueio automático.
+          const desligados = new Set(
+            s.ajustesViagem.bloqueios
+              .filter((b) => b.origem === "automatico" && !b.ativo)
+              .map((b) => b.id),
+          );
+          const manuais = s.ajustesViagem.bloqueios.filter((b) => b.origem !== "automatico");
+          return {
+            ajustesViagem: {
+              ...s.ajustesViagem,
+              bloqueios: [
+                ...manuais,
+                ...lista.map((b) => (desligados.has(b.id) ? { ...b, ativo: false } : b)),
+              ],
+            },
+            infoMapaBloqueios: { ...info, total: lista.length },
+          };
+        }),
+      juntarDesviosReais: (assinatura, trechos) =>
+        set((s) => {
+          const atual = s.ajustesViagem.desviosReais;
+          const base = atual?.assinatura === assinatura ? atual.trechos : {};
+          return {
+            ajustesViagem: {
+              ...s.ajustesViagem,
+              desviosReais: { assinatura, trechos: { ...base, ...trechos } },
+            },
+          };
+        }),
 
       setAjustesViagem: (patch) =>
         set((s) => ({ ajustesViagem: { ...s.ajustesViagem, ...patch } })),
@@ -668,6 +725,8 @@ export const useAppStore = create<Estado>()(
         requisitosTipo: s.requisitosTipo,
         reagendadasClima: s.reagendadasClima,
         previa: s.previa,
+        localizacoes: s.localizacoes,
+        remarcacoesClima: s.remarcacoesClima,
       }),
     },
   ),
