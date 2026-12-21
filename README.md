@@ -33,6 +33,17 @@ o servidor lê o `.env` local ao iniciar. O alvo de deploy é definido por `NITR
 programações e cadastros ficam no navegador (`src/lib/persistence/programacoes.ts` define
 o contrato para ligar um banco depois).
 
+## Planilhas de exemplo
+
+- `public/exemplo/`: conjunto pequeno de Porto Alegre (botão "Usar exemplo").
+- `public/exemplo-rs/`: cenário do RS perto da operação real, com 5.000 equipamentos em
+  municípios de todo o estado (mais no Norte e na Região Metropolitana, pouco no Sul),
+  800 notas pendentes (termografia e ultrassom incluídos) e 35 equipes com bases espalhadas.
+  Para usar, carregue as cinco planilhas `.xlsx` da pasta no app (`cenario-rs.zip` tem as cinco juntas, para baixar).
+  Para gerar de novo: `node scripts/gerar-cenario-rs.mjs` (semente fixa, sempre os mesmos dados).
+  Os pontos ficam dentro do contorno do município (malha do IBGE em
+  `scripts/base/municipios-rs.json`, montada por `scripts/preparar-municipios-rs.mjs`) e em terra.
+
 ## Estrutura
 
 | Pasta | Conteúdo |
