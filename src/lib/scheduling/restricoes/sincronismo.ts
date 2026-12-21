@@ -1,9 +1,10 @@
 import type { RestricaoDura } from "./tipos";
 
 /**
- * Notas que exigem mais de uma equipe ao mesmo tempo. O modelo de dados já guarda
- * `equipesNecessarias`; o agendamento sincronizado entra na Fase 7. Até lá, essas
- * visitas ficam sem atribuição automática (o planejador atribui manualmente).
+ * Notas que exigem mais de uma equipe ao mesmo tempo. Na operação atual não existe nota
+ * assim (confirmado em 2026-12-21), então não há agendamento sincronizado: se a planilha
+ * trouxer `equipesNecessarias` > 1, a visita fica sem atribuição automática (o planejador
+ * atribui manualmente).
  */
 export const restricaoSincronismo: RestricaoDura = {
   codigo: "SINCRONISMO",

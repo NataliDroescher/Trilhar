@@ -194,16 +194,26 @@ export function PainelRoteiros() {
                     <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10.5px] font-medium">
                       {n.motivo}
                     </span>
-                    {n.motivo === "Restrição climática" && n.idEquipamento in remarcacoes && (
+                    {n.remarcarPara && (
                       <span
                         className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10.5px] font-medium text-primary"
-                        title="Próximo dia bom pela previsão; entra na programação desse dia pela prioridade"
+                        title="Dia em que a nota entrou na programação de vários dias"
                       >
-                        {remarcacoes[n.idEquipamento]
-                          ? `→ ${fmtDataIso(remarcacoes[n.idEquipamento]!).slice(0, 5)}`
-                          : "sem dia bom em 7 dias"}
+                        → {fmtDataIso(n.remarcarPara).slice(0, 5)}
                       </span>
                     )}
+                    {!n.remarcarPara &&
+                      n.motivo === "Restrição climática" &&
+                      n.idEquipamento in remarcacoes && (
+                        <span
+                          className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10.5px] font-medium text-primary"
+                          title="Próximo dia bom pela previsão; entra na programação desse dia pela prioridade"
+                        >
+                          {remarcacoes[n.idEquipamento]
+                            ? `→ ${fmtDataIso(remarcacoes[n.idEquipamento]!).slice(0, 5)}`
+                            : "sem dia bom em 7 dias"}
+                        </span>
+                      )}
                   </li>
                 );
               })}
