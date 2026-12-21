@@ -21,6 +21,7 @@ export function paraCondicao(c: CondicaoHoraria, dia: string): CondicaoClimatica
     rajadaKmh: c.rajadaKmh,
     tempestade: c.tempestade,
     tempC: c.tempC,
+    probChuvaPct: c.probChuvaPct,
   };
 }
 

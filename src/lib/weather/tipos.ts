@@ -17,6 +17,8 @@ export interface CondicaoHoraria {
   tempC: number;
   /** Código WMO do tempo (95, 96, 99 = trovoada). */
   codigo: number;
+  /** Probabilidade de chuva na hora (%). Ausente = o provedor não informou. */
+  probChuvaPct?: number | undefined;
 }
 
 /**
@@ -28,8 +30,11 @@ export interface WeatherProvider {
   nome: string;
   /** Máximo de locais por requisição. */
   maxLocais: number;
-  /** Previsão hora a hora de cada local para o dia "AAAA-MM-DD" (fuso local). Mesma ordem de `locais`. */
-  previsaoHoraria(locais: LatLng[], dia: string): Promise<CondicaoHoraria[][]>;
+  /**
+   * Previsão hora a hora de cada local para o dia "AAAA-MM-DD" (fuso local), ou para o período
+   * de `dia` até `diaFim` (inclusive) quando informado. Mesma ordem de `locais`.
+   */
+  previsaoHoraria(locais: LatLng[], dia: string, diaFim?: string): Promise<CondicaoHoraria[][]>;
 }
 
 /** Códigos WMO de trovoada (raios). */

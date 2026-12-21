@@ -106,6 +106,41 @@ export function ConfigPopover() {
             />
           </div>
           <div
+            className="col-span-2 flex items-center justify-between gap-2"
+            title="Duas equipes nunca atendem a mesma cidade no mesmo dia (ou o mesmo bairro, nas cidades marcadas abaixo). Se não der, a nota fica sem atender."
+          >
+            <Label htmlFor="cfg-exclusiva" className="text-xs">
+              Uma equipe por cidade no dia
+            </Label>
+            <Switch
+              id="cfg-exclusiva"
+              checked={cfg.exclusividadeTerritorio !== false}
+              onCheckedChange={(v) => setCfg({ exclusividadeTerritorio: v })}
+            />
+          </div>
+          <div
+            className="col-span-2 space-y-1"
+            title="Nestas cidades, equipes diferentes podem dividir a cidade, mas nunca o mesmo bairro. Separe por vírgula (nome ou código IBGE)."
+          >
+            <Label htmlFor="cfg-bairros" className="text-xs">
+              Cidades divididas por bairro
+            </Label>
+            <Input
+              id="cfg-bairros"
+              className="h-8"
+              placeholder="Ex.: Porto Alegre, Caxias do Sul"
+              defaultValue={(cfg.cidadesPorBairro ?? []).join(", ")}
+              onBlur={(e) =>
+                setCfg({
+                  cidadesPorBairro: e.target.value
+                    .split(",")
+                    .map((x) => x.trim())
+                    .filter(Boolean),
+                })
+              }
+            />
+          </div>
+          <div
             className="col-span-2 space-y-1"
             title="Como medir a carga ao dividir as notas em regiões (uma por equipe): quantidade de notas, tempo estimado (serviço + preparo) ou distância até a base."
           >

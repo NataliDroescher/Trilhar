@@ -75,6 +75,16 @@ export interface Parada extends LatLng {
   prazo?: Date | null;
   /** Menor prioridade efetiva entre as notas (SLA dinâmico); calculada pelo motor. */
   prioridadeEfetiva?: number | undefined;
+  /** Município do equipamento (pela coordenada, malha do IBGE). */
+  cidade?: Localidade | undefined;
+  /** Bairro do equipamento (malha de bairros do IBGE ou OpenStreetMap). */
+  bairro?: Localidade | undefined;
+}
+
+/** Município ou bairro: código (IBGE quando houver) e nome. */
+export interface Localidade {
+  codigo: string;
+  nome: string;
 }
 
 export interface EquipeFonte {
@@ -155,6 +165,23 @@ export interface Configuracao {
    * nota. 0/ausente = sem limite. O raio da planilha (por equipe) vale se for menor.
    */
   raioMaxBaseKm?: number;
+  /**
+   * Exclusividade de cidade/bairro no dia: duas equipes nunca atendem a mesma cidade (ou o
+   * mesmo bairro, nas cidades divididas por bairro). Padrão: ligada.
+   */
+  exclusividadeTerritorio?: boolean;
+  /**
+   * Cidades (código IBGE ou nome) em que a exclusividade é por bairro em vez de cidade inteira:
+   * equipes diferentes podem atender a cidade, mas nunca o mesmo bairro.
+   */
+  cidadesPorBairro?: string[];
+  /** Limiares do alerta de chuva intensa (ver src/lib/weather/regras.ts). */
+  alertaChuva?: {
+    atencaoMmH: number;
+    atencaoProbPct: number;
+    alertaMmH: number;
+    alertaMmDia: number;
+  };
 }
 
 /** Raio efetivo da equipe: o menor entre o da planilha e o geral da configuração (undefined = sem limite). */
@@ -198,13 +225,16 @@ export type MotivoNaoAtendida =
   | "Acesso bloqueado"
   | "Cruzaria outra rota"
   | "Fora do raio de todas as equipes"
-  | "Fora do raio da equipe da região";
+  | "Fora do raio da equipe da região"
+  | "Cidade/bairro de outra equipe";
 
 export interface NaoAtendida {
   idEquipamento: string; // id da visita
   motivo: MotivoNaoAtendida;
   /** Detalhe por equipe: por que cada uma não pôde receber a visita. */
   detalhes?: string[];
+  /** Barrada pelo clima: próximo dia bom da previsão ("AAAA-MM-DD"); null = nenhum no horizonte. */
+  remarcarPara?: string | null;
 }
 
 /** Rota de uma equipe: lista ordenada de IDs de equipamento. */

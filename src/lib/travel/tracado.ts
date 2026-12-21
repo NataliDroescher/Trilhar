@@ -4,7 +4,16 @@
  */
 import type { LatLng } from "@/lib/domain/types";
 import { haversineKm } from "@/lib/routing/distance";
-import { chavePonto, type TravelTimeProvider } from "./tipos";
+import { chavePonto, type AnelLngLat, type TravelTimeProvider } from "./tipos";
+
+/** Resumo curto e estável de uma lista de polígonos (para chaves de cache). */
+export function resumoAreas(evitar: AnelLngLat[] | undefined): string {
+  if (!evitar?.length) return "";
+  const s = JSON.stringify(evitar.map((a) => a.map(([x, y]) => [+x.toFixed(5), +y.toFixed(5)])));
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
 
 /** Chave de cache do traçado: provedor + sequência de pontos. */
 export function chaveTracado(provedor: string, pontos: LatLng[]): string {
@@ -19,6 +28,7 @@ export async function tracarRota(
   provedor: TravelTimeProvider,
   pontos: LatLng[],
   antesDeCada?: () => Promise<void>,
+  evitar?: AnelLngLat[],
 ): Promise<LatLng[]> {
   if (!provedor.tracado) throw new Error(`${provedor.nome} não fornece traçado de rota`);
   if (pontos.length < 2) return [...pontos];
@@ -27,7 +37,7 @@ export async function tracarRota(
   for (let i = 0; i < pontos.length - 1; i += max - 1) {
     const parte = pontos.slice(i, i + max);
     await antesDeCada?.();
-    const g = await provedor.tracado(parte);
+    const g = await provedor.tracado(parte, evitar);
     resultado.push(...(resultado.length ? g.slice(1) : g));
   }
   return resultado;

@@ -159,6 +159,87 @@ export async function previsaoServidor(locais: LatLng[], dia: string): Promise<P
   return resultado;
 }
 
+/** Dias de `inicio` a `fim` (inclusive), "AAAA-MM-DD". */
+function diasEntre(inicio: string, fim: string): string[] {
+  const r: string[] = [];
+  const d = new Date(`${inicio}T12:00:00Z`);
+  const f = new Date(`${fim}T12:00:00Z`);
+  while (d <= f && r.length < 16) {
+    r.push(d.toISOString().slice(0, 10));
+    d.setUTCDate(d.getUTCDate() + 1);
+  }
+  return r;
+}
+
+/**
+ * Previsão de vários dias (para remarcar notas barradas pelo clima no próximo dia bom).
+ * Uma chamada ao provedor por bloco de locais cobre o período inteiro; o resultado é guardado
+ * por dia no mesmo cache da previsão diária.
+ */
+export async function previsaoPeriodoServidor(
+  locais: LatLng[],
+  inicio: string,
+  fim: string,
+): Promise<PrevisaoDoDia[]> {
+  const provedor = provedorClima();
+  const passo = num("WEATHER_CELULA_GRAUS", CELULA_PADRAO);
+  const dias = diasEntre(inicio, fim);
+  const base = (dia: string): PrevisaoDoDia => ({
+    dia,
+    provedor: provedor?.id ?? "nenhum",
+    passo,
+    celulas: {},
+    obtidaEm: new Date().toISOString(),
+  });
+  if (!provedor || !dias.length) return dias.map(base);
+  const c = await abrirCache();
+  const celulas = celulasDosLocais(locais, passo);
+  const faltam = celulas.filter((x) =>
+    dias.some((dia) => {
+      const e = c[`${provedor.id}|${x.chave}|${dia}`];
+      return !e || expirada(e, dia);
+    }),
+  );
+  let aviso: string | undefined;
+  try {
+    const lim = await obterLimitador();
+    for (let i = 0; i < faltam.length; i += provedor.maxLocais) {
+      const bloco = faltam.slice(i, i + provedor.maxLocais);
+      for (let k = 0; k < bloco.length; k++) await lim.consumir();
+      const previsoes = await provedor.previsaoHoraria(
+        bloco.map((x) => x.centro),
+        dias[0]!,
+        dias[dias.length - 1]!,
+      );
+      bloco.forEach((x, k) => {
+        const horas = previsoes[k] ?? [];
+        for (const dia of dias)
+          c[`${provedor.id}|${x.chave}|${dia}`] = {
+            obtidaEm: new Date().toISOString(),
+            horas: horas.filter((h) => h.hora.startsWith(dia)),
+          };
+      });
+    }
+  } catch (e) {
+    aviso = `Previsão incompleta: ${e instanceof Error ? e.message : String(e)}`;
+  } finally {
+    await salvarCache();
+    if (limitador) {
+      await mkdir(pastaCache(), { recursive: true });
+      await writeFile(path.join(pastaCache(), "cota-clima.json"), JSON.stringify(limitador.estado));
+    }
+  }
+  return dias.map((dia) => {
+    const r = base(dia);
+    if (aviso) r.aviso = aviso;
+    for (const x of celulas) {
+      const e = c[`${provedor.id}|${x.chave}|${dia}`];
+      if (e?.horas.length) r.celulas[x.chave] = e.horas;
+    }
+    return r;
+  });
+}
+
 // --- evidências de clima na execução ---
 const arquivoEvidencias = () => path.join(pastaDados(), "evidencias-clima.json");
 

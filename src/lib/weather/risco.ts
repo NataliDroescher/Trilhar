@@ -14,6 +14,12 @@ import { perfilPorId } from "@/lib/scheduling/perfis";
 import { restricaoClima } from "@/lib/scheduling/restricoes/clima";
 import { simularRota } from "@/lib/scheduling/simulacao";
 import type { DistanciaFn } from "@/lib/routing/distance";
+import {
+  avisosDaVisita,
+  LIMIARES_CHUVA_PADRAO,
+  type AvisoClima,
+  type LimiaresChuvaForte,
+} from "./regras";
 
 export interface RiscoClimatico {
   visitaId: string;
@@ -98,4 +104,30 @@ export function proporReagendamento(opts: {
       para: destino.get(x.visitaId) ?? null,
     })),
   };
+}
+
+/**
+ * Avisos de clima das rotas montadas (não bloqueiam): chance de chuva em termografia/ultrassom
+ * (até 30%) e alerta de chuva intensa para qualquer serviço, no horário previsto de cada visita.
+ */
+export function avaliarAvisosClima(
+  rotas: Rotas,
+  paradas: ReadonlyMap<string, Parada>,
+  equipes: Equipe[],
+  ctx: Contexto,
+  limiares: LimiaresChuvaForte = LIMIARES_CHUVA_PADRAO,
+): AvisoClima[] {
+  if (!ctx.clima) return [];
+  const r: AvisoClima[] = [];
+  for (const e of equipes) {
+    const visitas = (rotas[e.id] ?? [])
+      .map((id) => paradas.get(id))
+      .filter((p): p is Parada => !!p);
+    if (!visitas.length) continue;
+    const sim = simularRota(criarRecurso(e, ctx.cfg), visitas, ctx);
+    for (const p of sim.passos)
+      for (const a of avisosDaVisita(p.visita, p.inicioMin, p.fimMin, ctx.clima, limiares))
+        r.push({ ...a, equipeId: e.id });
+  }
+  return r;
 }

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { LatLng, Parada } from "@/lib/domain/types";
-import { chaveTracado, dividirEmTrechos } from "@/lib/travel/tracado";
+import { poligonosEvitar } from "@/lib/travel/ajustes";
+import { dataLocal } from "@/lib/travel/cliente";
+import { chaveTracado, dividirEmTrechos, resumoAreas } from "@/lib/travel/tracado";
 import { tracadoRotaFn } from "@/lib/travel/viagem.functions";
 import { provedorEfetivo, useAppStore } from "@/store/useAppStore";
 
@@ -96,6 +98,17 @@ export function useTracados(paradasPorId: Map<string, Parada>): {
   const rotas = useAppStore((s) => s.rotas);
   const provedor = useAppStore(provedorEfetivo);
   const retornar = useAppStore((s) => s.cfg.retornarBase);
+  const bloqueios = useAppStore((s) => s.ajustesViagem.bloqueios);
+  const data = useAppStore((s) => s.programacao.data);
+  // Vias fechadas do dia: o traçado contorna de verdade (ORS com áreas a evitar).
+  const evitar = useMemo(
+    () => poligonosEvitar(bloqueios, dataLocal(data)).slice(0, 200),
+    [bloqueios, data],
+  );
+  const sufixo = useMemo(() => {
+    const r = resumoAreas(evitar);
+    return r ? `|evitar:${r}` : "";
+  }, [evitar]);
   const [versao, setVersao] = useState(0);
   const [novaTentativa, setNovaTentativa] = useState(0);
   const [status, setStatus] = useState<StatusTracado>("linha_reta");
@@ -119,11 +132,11 @@ export function useTracados(paradasPorId: Map<string, Parada>): {
         equipeId: e.id,
         pontos,
         paradas: pontos,
-        chave: chaveTracado(provedor, pontos),
+        chave: chaveTracado(provedor, pontos) + sufixo,
       });
     }
     return lista;
-  }, [equipes, rotas, paradasPorId, provedor, retornar]);
+  }, [equipes, rotas, paradasPorId, provedor, retornar, sufixo]);
 
   useEffect(() => {
     if (provedor === "linha_reta") {
@@ -164,7 +177,9 @@ export function useTracados(paradasPorId: Map<string, Parada>): {
       for (const p of faltam) {
         if (cancelado) return;
         try {
-          const g = await tracadoRotaFn({ data: { provedor, pontos: p.pontos } });
+          const g = await tracadoRotaFn({
+            data: { provedor, pontos: p.pontos, ...(evitar.length ? { evitar } : {}) },
+          });
           memoria.set(p.chave, g);
           setVersao((v) => v + 1);
         } catch (e) {
@@ -180,6 +195,8 @@ export function useTracados(paradasPorId: Map<string, Parada>): {
       clearTimeout(t);
       clearTimeout(relogio);
     };
+    // evitar muda junto com `pedidos` (o sufixo entra na chave)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pedidos, provedor, novaTentativa]);
 
   const tracados = useMemo(() => {

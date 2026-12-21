@@ -14,6 +14,7 @@ import type { Equipamento, Nota, Parada } from "@/lib/domain/types";
 import type { JanelaTempo, LimitesClimaticos, RequisitosServico } from "@/lib/scheduling/modelo";
 import { compararDatas } from "./buildDataset";
 import { normalizeKey } from "./normalize";
+import { comRegraClimaPadrao } from "@/lib/weather/regras";
 
 export function prazoDaNota(n: Nota): Date | null {
   if (n.dataLimite) return n.dataLimite;
@@ -64,11 +65,13 @@ export function combinarRequisitos(
       const rajada = menorOpcional(c.rajadaKmhMax, r.clima.rajadaKmhMax);
       const tMin = maiorOpcional(c.tempMinC, r.clima.tempMinC);
       const tMax = menorOpcional(c.tempMaxC, r.clima.tempMaxC);
+      const prob = menorOpcional(c.probChuvaMaxPct, r.clima.probChuvaMaxPct);
       if (chuva !== undefined) novo.chuvaMmHMax = chuva;
       if (vento !== undefined) novo.ventoKmhMax = vento;
       if (rajada !== undefined) novo.rajadaKmhMax = rajada;
       if (tMin !== undefined) novo.tempMinC = tMin;
       if (tMax !== undefined) novo.tempMaxC = tMax;
+      if (prob !== undefined) novo.probChuvaMaxPct = prob;
       if (c.semTempestade || r.clima.semTempestade) novo.semTempestade = true;
       clima = novo;
     }
@@ -175,7 +178,7 @@ export function aplicarRequisitosPorTipo(
   return paradas.map((p) => {
     if (!p.notas.some((n) => porTipo[normalizeKey(n.tipoServico)])) return p;
     const notas = p.notas.map((n) => {
-      const r = porTipo[normalizeKey(n.tipoServico)];
+      const r = comRegraClimaPadrao(n.tipoServico, porTipo[normalizeKey(n.tipoServico)]);
       return r ? { ...n, requisitos: r } : n;
     });
     const novo: Parada = { ...p, notas };

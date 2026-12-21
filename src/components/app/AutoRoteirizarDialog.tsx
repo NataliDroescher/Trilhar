@@ -15,6 +15,12 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import type { Configuracao, Equipe, Parada } from "@/lib/domain/types";
 import { parseNumero } from "@/lib/excel/normalize";
+import {
+  aplicarExclusividade,
+  equipesSemNota,
+  exclusividadeAtiva,
+  type ConflitoTerritorio,
+} from "@/lib/scheduling/territorio";
 import { OBJETIVOS, PERFIS, perfilPorId, programar } from "@/lib/scheduling";
 import { FAIXAS_SLA_PADRAO, slaAtivo } from "@/lib/scheduling/sla";
 import { criarContexto, type Contexto } from "@/lib/scheduling/contexto";
@@ -137,6 +143,7 @@ export function AutoRoteirizarDialog({
         tempoMs: number;
         conflitos: ConflitoCruzamento[];
         avisos: string[];
+        conflitosTerritorio: ConflitoTerritorio[];
       } => {
         const r = programar({
           ...entradaBase,
@@ -151,6 +158,7 @@ export function AutoRoteirizarDialog({
           tempoMs: r.tempoMs,
           conflitos: r.conflitos,
           avisos: r.particao.avisos,
+          conflitosTerritorio: r.conflitosTerritorio,
         };
       };
       if (comparar) {
@@ -192,6 +200,30 @@ export function AutoRoteirizarDialog({
           }).rotas,
       });
       if (ruas) a.rotas = { ...a.rotas, ...ruas.rotas };
+      // O reparo pelas ruas mexe em rotas: a exclusividade de cidade/bairro é conferida de novo.
+      if (exclusividadeAtiva(cfg)) {
+        const ex = aplicarExclusividade({
+          rotas: a.rotas,
+          naoAtendidas: a.naoAtendidas,
+          paradas: todasPorId,
+          travadas: new Set(
+            Object.values(fixas)
+              .flat()
+              .map((p) => p.id),
+          ),
+          cfg,
+          nomes: new Map(ativas.map((e) => [e.id, e.nome])),
+        });
+        a.rotas = ex.rotas;
+        a.naoAtendidas = ex.naoAtendidas;
+      }
+      for (const sn of equipesSemNota(a.rotas, ativas, a.naoAtendidas))
+        toast.warning("Equipe sem nota", { description: sn.mensagem, duration: 12_000 });
+      for (const c of a.conflitosTerritorio)
+        toast.warning("Duas equipes travadas na mesma cidade/bairro", {
+          description: `${c.nome}: ${c.equipes.map((id) => ativas.find((e) => e.id === id)?.nome ?? id).join(" e ")}. Destrave uma delas para respeitar a regra.`,
+          duration: 12_000,
+        });
       aplicarComparacao(a, executar(outro));
       avisarCruzamentos({ conflitos: a.conflitos, ruas, avisos: a.avisos });
       toast.info(`Prévia gerada · ${perfilPorId(perfilId).nome}`, {

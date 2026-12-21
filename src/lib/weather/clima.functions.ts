@@ -20,6 +20,14 @@ export const previsaoClimaFn = createServerFn({ method: "POST" })
     return previsaoServidor(data.locais, data.dia);
   });
 
+/** Previsão de vários dias (até 16) para achar o próximo dia bom das notas barradas pelo clima. */
+export const previsaoPeriodoFn = createServerFn({ method: "POST" })
+  .validator(z.object({ inicio: dia, fim: dia, locais: z.array(ponto).max(2000) }))
+  .handler(async ({ data }) => {
+    const { previsaoPeriodoServidor } = await import("@/server/clima");
+    return previsaoPeriodoServidor(data.locais, data.inicio, data.fim);
+  });
+
 /**
  * Registra o clima na execução de uma nota. Também é o ponto de entrada para o futuro app da
  * equipe enviar o instante exato da conclusão ("AAAA-MM-DDTHH:MM").

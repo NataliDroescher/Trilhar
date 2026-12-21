@@ -12,6 +12,13 @@ export function limitesUltrapassados(limites: LimitesClimaticos, c: CondicaoClim
   if (limites.rajadaKmhMax !== undefined && c.rajadaKmh > limites.rajadaKmhMax)
     r.push(`rajada ${c.rajadaKmh} km/h > ${limites.rajadaKmhMax}`);
   if (limites.semTempestade && c.tempestade) r.push("tempestade/raios");
+  if (limites.probChuvaMaxPct !== undefined) {
+    // Sem a probabilidade (provedor não informou), qualquer chuva prevista conta como certa.
+    if (c.probChuvaPct !== undefined && c.probChuvaPct !== null) {
+      if (c.probChuvaPct > limites.probChuvaMaxPct)
+        r.push(`chance de chuva ${c.probChuvaPct}% > ${limites.probChuvaMaxPct}%`);
+    } else if (c.chuvaMmH > 0) r.push(`chuva prevista ${c.chuvaMmH} mm/h (sem probabilidade)`);
+  }
   if (limites.tempMinC !== undefined && c.tempC < limites.tempMinC)
     r.push(`temperatura ${c.tempC} °C < ${limites.tempMinC}`);
   if (limites.tempMaxC !== undefined && c.tempC > limites.tempMaxC)

@@ -18,14 +18,21 @@ export function previsaoCobre(
   return locais.every((p) => prev.celulas[celula(p, prev.passo).chave]);
 }
 
-/** Obtém a previsão do dia para os locais (vazio → null, sem chamar o servidor). */
+/**
+ * Obtém a previsão do dia para os locais (vazio → null, sem chamar o servidor).
+ * Por padrão consulta todas as visitas: o alerta de chuva intensa vale para qualquer serviço.
+ * A cota é por célula (~11 km), não por nota.
+ */
 export async function carregarPrevisao(
   paradas: Parada[],
   dia: string,
   atual: PrevisaoDoDia | null,
   buscar: (p: { dia: string; locais: LatLng[] }) => Promise<PrevisaoDoDia>,
+  todas = true,
 ): Promise<PrevisaoDoDia | null> {
-  const locais = locaisComLimite(paradas);
+  const locais = todas
+    ? paradas.map((p) => ({ lat: p.lat, lng: p.lng }))
+    : locaisComLimite(paradas);
   if (!locais.length) return null;
   if (previsaoCobre(atual, dia, locais)) return atual;
   return buscar({ dia, locais });

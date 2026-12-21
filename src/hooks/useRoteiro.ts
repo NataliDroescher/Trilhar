@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { Equipe, Parada } from "@/lib/domain/types";
 import { aplicarRequisitosPorTipo } from "@/lib/excel/visitas";
+import { aplicarLocalizacao } from "@/lib/territorio/localizador";
 import type { MetricasRota } from "@/lib/routing/metrics";
 import { criarContexto } from "@/lib/scheduling/contexto";
 import { metricasDaRota } from "@/lib/scheduling/metricas";
@@ -13,9 +14,14 @@ import { mapaAtribuicao, useAppStore } from "@/store/useAppStore";
 export function useParadas(): Parada[] {
   const dataset = useAppStore((s) => s.dataset);
   const requisitosTipo = useAppStore((s) => s.requisitosTipo);
+  const localizacoes = useAppStore((s) => s.localizacoes);
   return useMemo(
-    () => aplicarRequisitosPorTipo(dataset?.paradas ?? [], requisitosTipo),
-    [dataset, requisitosTipo],
+    () =>
+      aplicarLocalizacao(
+        aplicarRequisitosPorTipo(dataset?.paradas ?? [], requisitosTipo),
+        localizacoes,
+      ),
+    [dataset, requisitosTipo, localizacoes],
   );
 }
 

@@ -12,7 +12,8 @@
 import type { LatLng, Parada } from "@/lib/domain/types";
 import { horaParaMin } from "@/lib/routing/metrics";
 import type { Viagem, ViagemFn } from "@/lib/scheduling/modelo";
-import { pontoNaArea, trajetoCruzaArea, type Area } from "./geometria";
+import { areaParaPoligonos, pontoNaArea, trajetoCruzaArea, type Area } from "./geometria";
+import type { AnelLngLat } from "./tipos";
 
 export interface MultiplicadorHorario {
   id: string;
@@ -39,8 +40,94 @@ export interface BloqueioViagem {
   fim: string;
   /** Lentidão: multiplicador do tempo do trajeto que cruza a área. */
   fator?: number | undefined;
-  /** Bloqueio: minutos extras para contornar quando o trajeto só atravessa a área. */
+  /**
+   * Bloqueio: minutos extras para contornar quando o trajeto só atravessa a área. É a
+   * estimativa usada enquanto o desvio real (rota pelas ruas evitando a área) não foi calculado.
+   */
   desvioMin?: number | undefined;
+  /** manual = cadastrado pelo planejador; automatico = lido do mapa público de interdições. */
+  origem?: "manual" | "automatico" | undefined;
+}
+
+/** Desvio real de um trecho (rota pelas ruas evitando os bloqueios ativos). */
+export interface DesvioReal {
+  km: number;
+  min: number;
+}
+
+/** Chave do desvio de um trecho a→b (independe do horário; os bloqueios ativos entram no cálculo). */
+export function chaveDesvio(a: LatLng, b: LatLng): string {
+  return `${a.lat.toFixed(5)},${a.lng.toFixed(5)}>${b.lat.toFixed(5)},${b.lng.toFixed(5)}`;
+}
+
+/** Bloqueios (tipo bloqueio, ativos) que valem em algum momento do dia programado. */
+export function bloqueiosDoDia(bloqueios: BloqueioViagem[], dataPlano: Date): BloqueioViagem[] {
+  const ini = dataPlano.getTime();
+  const fim = ini + 86_400_000;
+  return bloqueios.filter(
+    (b) =>
+      b.ativo &&
+      b.tipo === "bloqueio" &&
+      new Date(b.inicio).getTime() < fim &&
+      new Date(b.fim).getTime() > ini,
+  );
+}
+
+/** Polígonos a evitar no traçado e no desvio real (bloqueios do dia). */
+export function poligonosEvitar(bloqueios: BloqueioViagem[], dataPlano: Date): AnelLngLat[] {
+  return bloqueiosDoDia(bloqueios, dataPlano).flatMap((b) => areaParaPoligonos(b.area));
+}
+
+/** Assinatura dos bloqueios do dia (muda quando um bloqueio entra, sai ou muda de área). */
+export function assinaturaBloqueios(bloqueios: BloqueioViagem[], dataPlano: Date): string {
+  const s = JSON.stringify(
+    bloqueiosDoDia(bloqueios, dataPlano)
+      .map((b) => [b.id, b.area])
+      .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+  );
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return `${dataPlano.toISOString().slice(0, 10)}:${h.toString(36)}`;
+}
+
+/** Bloqueios ativos no instante. */
+export function bloqueiosAtivos(
+  bloqueios: BloqueioViagem[],
+  quando: number,
+  tipo: BloqueioViagem["tipo"] = "bloqueio",
+): BloqueioViagem[] {
+  return bloqueios.filter(
+    (b) =>
+      b.ativo &&
+      b.tipo === tipo &&
+      quando >= new Date(b.inicio).getTime() &&
+      quando < new Date(b.fim).getTime(),
+  );
+}
+
+/**
+ * Trechos que atravessam um bloqueio ativo sem terminar dentro dele: são os que precisam do
+ * desvio real pelas ruas. `pernas` = [origem, destino, minuto de partida].
+ */
+export function trechosComBloqueio(
+  pernas: [LatLng, LatLng, number][],
+  ajustes: Pick<AjustesViagem, "bloqueios">,
+  dataPlano: Date,
+): { a: LatLng; b: LatLng }[] {
+  const vistos = new Map<string, { a: LatLng; b: LatLng }>();
+  for (const [a, b, partida] of pernas) {
+    const k = chaveDesvio(a, b);
+    if (vistos.has(k)) continue;
+    const ativos = bloqueiosAtivos(ajustes.bloqueios, instante(dataPlano, partida));
+    if (
+      ativos.some(
+        (bl) =>
+          !pontoNaArea(b, bl.area) && !pontoNaArea(a, bl.area) && trajetoCruzaArea(a, b, bl.area),
+      )
+    )
+      vistos.set(k, { a, b });
+  }
+  return [...vistos.values()];
 }
 
 export interface ZonaRisco {
@@ -65,6 +152,11 @@ export interface AjustesViagem {
   bloqueios: BloqueioViagem[];
   zonasRisco: ZonaRisco[];
   folgaSla: FolgaSla;
+  /**
+   * Desvios reais já calculados (rota pelas ruas evitando os bloqueios). Só valem enquanto a
+   * `assinatura` for a dos bloqueios atuais: mudou um bloqueio, a estimativa volta até recalcular.
+   */
+  desviosReais?: { assinatura: string; trechos: Record<string, DesvioReal> } | undefined;
 }
 
 export const AJUSTES_VAZIOS: AjustesViagem = {
@@ -100,15 +192,24 @@ export function aplicarAjustes(
   base: ViagemFn,
   ajustes: AjustesViagem,
   dataPlano: Date,
+  /** Desvios reais já calculados (chaveDesvio → km/min pelas ruas evitando os bloqueios). */
+  desvios?: ReadonlyMap<string, DesvioReal>,
 ): (a: LatLng, b: LatLng, partidaMin: number) => ViagemAjustada {
   const multiplicadores = ajustes.multiplicadores.filter((m) => m.ativo && m.fator > 0);
   const bloqueios = ajustes.bloqueios.filter((b) => b.ativo);
   const zonas = ajustes.zonasRisco.filter((z) => z.ativo && z.penalidadeMin > 0);
+  const dr = ajustes.desviosReais;
+  const reais =
+    desvios ??
+    (dr && dr.assinatura === assinaturaBloqueios(ajustes.bloqueios, dataPlano)
+      ? new Map(Object.entries(dr.trechos))
+      : undefined);
   if (!multiplicadores.length && !bloqueios.length && !zonas.length) return base;
 
   return (a, b, partidaMin) => {
     const v = base(a, b, partidaMin);
     let min = v.min;
+    let km = v.km;
     const notas: string[] = [];
     let bloqueio: string | undefined;
     const quando = instante(dataPlano, partidaMin);
@@ -131,6 +232,7 @@ export function aplicarAjustes(
     }
 
     let fatorLento = 1;
+    const atravessados: BloqueioViagem[] = [];
     for (const bl of bloqueios) {
       const ini = new Date(bl.inicio).getTime();
       const fim = new Date(bl.fim).getTime();
@@ -146,9 +248,24 @@ export function aplicarAjustes(
         bloqueio = bl.descricao;
         notas.push(`Acesso bloqueado: ${bl.descricao}`);
       } else if (!pontoNaArea(a, bl.area) && trajetoCruzaArea(a, b, bl.area)) {
-        min += bl.desvioMin ?? 15;
-        notas.push(`Desvio: ${bl.descricao} (+${bl.desvioMin ?? 15} min)`);
+        atravessados.push(bl);
       }
+    }
+    if (atravessados.length && !bloqueio) {
+      const real = reais?.get(chaveDesvio(a, b));
+      if (real) {
+        // Rota pelas ruas evitando todos os bloqueios ativos: substitui o trecho inteiro.
+        const extra = Math.max(0, real.min - v.min);
+        min = v.min > 0 ? (min * real.min) / v.min : real.min;
+        km = real.km;
+        notas.push(
+          `Desvio real: ${atravessados.map((x) => x.descricao).join("; ")} (+${Math.round(extra)} min)`,
+        );
+      } else
+        for (const bl of atravessados) {
+          min += bl.desvioMin ?? 15;
+          notas.push(`Desvio estimado: ${bl.descricao} (+${bl.desvioMin ?? 15} min)`);
+        }
     }
     min *= fatorLento;
 
@@ -160,7 +277,7 @@ export function aplicarAjustes(
       }
     }
 
-    const r: ViagemAjustada = { km: v.km, min };
+    const r: ViagemAjustada = { km, min };
     if (bloqueio) r.bloqueio = bloqueio;
     if (notas.length) r.ajustes = notas;
     return r;

@@ -18,7 +18,9 @@ import { env, num } from "./env";
 import { osrmResponde } from "./osrmSetup";
 import { LimitadorCota, type EstadoCota } from "@/lib/travel/limitador";
 import { calcularMatriz, type CachePares } from "@/lib/travel/matriz";
-import { chaveTracado, tracarRota } from "@/lib/travel/tracado";
+import { chaveTracado, resumoAreas, tracarRota } from "@/lib/travel/tracado";
+import { chaveDesvio, type DesvioReal } from "@/lib/travel/ajustes";
+import type { AnelLngLat } from "@/lib/travel/tipos";
 import { ErroCota, provedorOrs, provedorOsrm } from "@/lib/travel/provedores";
 import {
   NOMES_PROVEDOR,
@@ -293,19 +295,107 @@ const decodificar = (s: string): LatLng[] =>
     return { lat: lat!, lng: lng! };
   });
 
-/** Traçado pelas ruas de uma sequência de pontos (com cache em disco por sequência). */
-export async function tracadoServidor(id: ProvedorViagemId, pontos: LatLng[]): Promise<LatLng[]> {
-  const provedor = provedorRemoto(id);
+/**
+ * Traçado pelas ruas de uma sequência de pontos (com cache em disco por sequência).
+ * Com `evitar` (vias fechadas), a rota contorna as áreas: o OpenRouteService faz isso de
+ * verdade (avoid_polygons); o OSRM não aceita áreas a evitar, então, se houver chave do ORS,
+ * o traçado com bloqueios é pedido ao ORS.
+ */
+export async function tracadoServidor(
+  id: ProvedorViagemId,
+  pontos: LatLng[],
+  evitar?: AnelLngLat[],
+): Promise<LatLng[]> {
+  let usar = id;
+  if (evitar?.length && id === "osrm" && provedorRemoto("ors")) usar = "ors";
+  const provedor = provedorRemoto(usar);
   if (!provedor?.tracado)
-    throw new Error(`Provedor ${NOMES_PROVEDOR[id] ?? id} não está configurado no servidor`);
-  const cache = await cacheTracados(id);
-  const chave = chaveTracado(id, pontos);
+    throw new Error(`Provedor ${NOMES_PROVEDOR[usar] ?? usar} não está configurado no servidor`);
+  const cache = await cacheTracados(usar);
+  const extra = usar === "ors" ? resumoAreas(evitar) : "";
+  const chave = chaveTracado(usar, pontos) + (extra ? `|evitar:${extra}` : "");
   const salvo = cache[chave];
   if (salvo) return decodificar(salvo);
-  const limitador = id === "ors" ? await obterLimitadorRotasOrs() : undefined;
-  const g = await tracarRota(provedor, pontos, limitador ? () => limitador.consumir() : undefined);
+  const limitador = usar === "ors" ? await obterLimitadorRotasOrs() : undefined;
+  const g = await tracarRota(
+    provedor,
+    pontos,
+    limitador ? () => limitador.consumir() : undefined,
+    usar === "ors" ? evitar : undefined,
+  );
   cache[chave] = codificar(g);
-  await gravarJson(`tracados-${id}.json`, cache).catch(() => undefined);
+  await gravarJson(`tracados-${usar}.json`, cache).catch(() => undefined);
   if (limitador) await gravarJson("cota-ors-rotas.json", limitador.estado).catch(() => undefined);
   return g;
+}
+
+// --- desvio real de vias fechadas ---
+let desviosCache: Record<string, [number, number]> | null = null;
+
+export interface RespostaDesvios {
+  /** chaveDesvio → km/min pelas ruas evitando os bloqueios. */
+  desvios: Record<string, DesvioReal>;
+  /** Trechos que ficaram para a próxima chamada (limite por chamada ou cota). */
+  pendentes: number;
+  aviso?: string;
+}
+
+/**
+ * Calcula, pelo OpenRouteService com avoid_polygons, a rota real de cada trecho que atravessa
+ * um bloqueio. Só o ORS gratuito faz isso (o OSRM não aceita áreas a evitar). Cache em disco
+ * por trecho + conjunto de bloqueios; no máximo ORS_DESVIOS_POR_CHAMADA trechos novos por vez.
+ */
+export async function desviosServidor(
+  trechos: { a: LatLng; b: LatLng }[],
+  evitar: AnelLngLat[],
+): Promise<RespostaDesvios> {
+  const r: RespostaDesvios = { desvios: {}, pendentes: 0 };
+  if (!trechos.length || !evitar.length) return r;
+  const ors = provedorRemoto("ors");
+  if (!ors?.desvio) {
+    r.pendentes = trechos.length;
+    r.aviso =
+      "Desvio real de vias fechadas precisa do OpenRouteService (ORS_API_KEY no .env); usando o tempo de desvio estimado.";
+    return r;
+  }
+  if (!desviosCache) {
+    try {
+      desviosCache = JSON.parse(
+        await readFile(path.join(pastaCache(), "desvios-ors.json"), "utf8"),
+      ) as Record<string, [number, number]>;
+    } catch {
+      desviosCache = {};
+    }
+  }
+  const areas = resumoAreas(evitar);
+  const max = num("ORS_DESVIOS_POR_CHAMADA", 40);
+  const limitador = await obterLimitadorRotasOrs();
+  let novos = 0;
+  for (const t of trechos) {
+    const k = chaveDesvio(t.a, t.b);
+    const salvo = desviosCache[`${k}|${areas}`];
+    if (salvo) {
+      r.desvios[k] = { km: salvo[0], min: salvo[1] };
+      continue;
+    }
+    if (novos >= max || r.aviso) {
+      r.pendentes++;
+      continue;
+    }
+    try {
+      await limitador.consumir();
+      const d = await ors.desvio(t.a, t.b, evitar);
+      novos++;
+      desviosCache[`${k}|${areas}`] = [d.km, d.min];
+      r.desvios[k] = d;
+    } catch (e) {
+      r.pendentes++;
+      r.aviso = `Desvio real indisponível: ${e instanceof Error ? e.message : String(e)}`;
+    }
+  }
+  if (novos) {
+    await gravarJson("desvios-ors.json", desviosCache).catch(() => undefined);
+    await gravarJson("cota-ors-rotas.json", limitador.estado).catch(() => undefined);
+  }
+  return r;
 }

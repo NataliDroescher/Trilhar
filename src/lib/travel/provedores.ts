@@ -13,7 +13,7 @@
  */
 import type { LatLng } from "@/lib/domain/types";
 import { haversineKm } from "@/lib/routing/distance";
-import type { TravelTimeProvider } from "./tipos";
+import type { AnelLngLat, TravelTimeProvider } from "./tipos";
 
 type Fetch = typeof fetch;
 
@@ -104,39 +104,63 @@ export function provedorOrs(opts: {
   const f = comTentativas(opts.fetch ?? fetch, "OpenRouteService", opts.rede);
   const perfil = opts.perfil ?? "driving-car";
   const base = (opts.urlBase ?? URL_ORS_PADRAO).replace(/\/+$/, "");
+  /**
+   * Directions (geojson). Com `evitar`, usa options.avoid_polygons: a rota contorna de verdade
+   * as áreas bloqueadas. Limite do ORS: cada área a evitar precisa ser pequena (poucos km²).
+   */
+  async function direcoes(pontos: LatLng[], evitar?: AnelLngLat[]) {
+    const corpo: Record<string, unknown> = {
+      coordinates: pontos.map((p) => [p.lng, p.lat]),
+      instructions: false,
+      // -1 = sem limite para "encaixar" o ponto na rua mais próxima. O padrão do ORS é 350 m,
+      // e bases/equipamentos fora da malha viária (ilhas, áreas rurais) fariam a rota falhar.
+      radiuses: pontos.map(() => -1),
+    };
+    if (evitar?.length)
+      corpo["options"] = {
+        avoid_polygons: { type: "MultiPolygon", coordinates: evitar.map((anel) => [anel]) },
+      };
+    const res = await f(`${base}/v2/directions/${perfil}/geojson`, {
+      method: "POST",
+      headers: {
+        Authorization: opts.apiKey,
+        "Content-Type": "application/json",
+        Accept: "application/geo+json",
+      },
+      body: JSON.stringify(corpo),
+    });
+    if (res.status === 429) throw new ErroCota("OpenRouteService: cota de rotas excedida (429).");
+    if (!res.ok)
+      throw new ErroProvedor(
+        `OpenRouteService (rota) respondeu ${res.status}: ${(await res.text()).slice(0, 200)}`,
+      );
+    const json = (await res.json()) as {
+      features?: {
+        geometry?: { coordinates?: [number, number][] };
+        properties?: { summary?: { distance?: number; duration?: number } };
+      }[];
+    };
+    const ft = json.features?.[0];
+    const coords = ft?.geometry?.coordinates;
+    if (!coords?.length) throw new ErroProvedor("OpenRouteService: rota sem geometria");
+    return {
+      coords: coords.map(([lng, lat]) => ({ lat, lng })),
+      km: (ft?.properties?.summary?.distance ?? 0) / 1000,
+      min: (ft?.properties?.summary?.duration ?? 0) / 60,
+    };
+  }
   return {
     id: "ors",
     nome: "OpenRouteService",
     blocoMaximo: Math.floor(Math.sqrt(opts.maxElementos ?? 3500)),
     // Directions do plano gratuito: até 50 pontos por requisição.
     maxPontosRota: opts.maxPontosRota ?? 50,
-    async tracado(pontos) {
-      const res = await f(`${base}/v2/directions/${perfil}/geojson`, {
-        method: "POST",
-        headers: {
-          Authorization: opts.apiKey,
-          "Content-Type": "application/json",
-          Accept: "application/geo+json",
-        },
-        body: JSON.stringify({
-          coordinates: pontos.map((p) => [p.lng, p.lat]),
-          instructions: false,
-          // -1 = sem limite para "encaixar" o ponto na rua mais próxima. O padrão do ORS é 350 m,
-          // e bases/equipamentos fora da malha viária (ilhas, áreas rurais) fariam a rota falhar.
-          radiuses: pontos.map(() => -1),
-        }),
-      });
-      if (res.status === 429) throw new ErroCota("OpenRouteService: cota de rotas excedida (429).");
-      if (!res.ok)
-        throw new ErroProvedor(
-          `OpenRouteService (rota) respondeu ${res.status}: ${(await res.text()).slice(0, 200)}`,
-        );
-      const json = (await res.json()) as {
-        features?: { geometry?: { coordinates?: [number, number][] } }[];
-      };
-      const coords = json.features?.[0]?.geometry?.coordinates;
-      if (!coords?.length) throw new ErroProvedor("OpenRouteService: rota sem geometria");
-      return coords.map(([lng, lat]) => ({ lat, lng }));
+    async tracado(pontos, evitar) {
+      return (await direcoes(pontos, evitar)).coords;
+    },
+    async desvio(a, b, evitar) {
+      const r = await direcoes([a, b], evitar);
+      return { km: r.km, min: r.min };
     },
     async calcular(origens, destinos) {
       const locations = [...origens, ...destinos].map((p) => [p.lng, p.lat]);

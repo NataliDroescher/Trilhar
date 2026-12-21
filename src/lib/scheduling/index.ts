@@ -21,6 +21,13 @@ import {
   type ConflitoCruzamento,
 } from "./semCruzamento";
 import { aplicarSla, FAIXAS_SLA_PADRAO, slaAtivo } from "./sla";
+import {
+  aplicarExclusividade,
+  donosPorTerritorio,
+  equipesSemNota,
+  exclusividadeAtiva,
+  type ConflitoTerritorio,
+} from "./territorio";
 import type { DistanciaFn } from "@/lib/routing/distance";
 import { criarContexto, type ClimaFn } from "./contexto";
 import type { ViagemFn } from "./modelo";
@@ -45,6 +52,11 @@ export interface EntradaProgramacao {
   planoAnterior?: Rotas | undefined;
   /** Deslocamento manual das fronteiras entre regiões (ver particionar). */
   ajustePesos?: Record<string, number> | undefined;
+  /**
+   * Cidades/bairros que já têm dono no dia (ex.: replanejamento: onde cada equipe já atendeu).
+   * Chave = territorioDaVisita.
+   */
+  reservadosTerritorio?: ReadonlyMap<string, string> | undefined;
 }
 
 export interface ResultadoProgramacao extends ResultadoMotor {
@@ -56,6 +68,12 @@ export interface ResultadoProgramacao extends ResultadoMotor {
   autoCruzamentos: AutoCruzamento[];
   /** Divisão em regiões usada (método, carga e alvo por equipe). */
   particao: Omit<ResultadoParticao, "regiao" | "semEquipe">;
+  /** Equipe dona de cada cidade/bairro no dia (exclusividade). */
+  donosTerritorio: Map<string, string>;
+  /** Duas equipes travadas manualmente na mesma cidade/bairro (não desfeito; aviso). */
+  conflitosTerritorio: ConflitoTerritorio[];
+  /** Equipes ativas que ficaram sem nenhuma nota (aviso obrigatório). */
+  equipesSemNota: { equipeId: string; nome: string; mensagem: string }[];
 }
 
 const SOLVERS: Record<Perfil["estrategia"], Solver> = {
@@ -96,10 +114,21 @@ export function programar(
     dist: ctx.dist,
     ajustePesos: entrada.ajustePesos,
   });
-  ctx.regiao = part.regiao;
+  // 1b. Exclusividade de cidade/bairro: cada lugar fica inteiro com uma equipe só.
+  const territorio = exclusividadeAtiva(entrada.cfg)
+    ? donosPorTerritorio({
+        visitas,
+        regiao: part.regiao,
+        fixas,
+        equipes: entrada.equipes,
+        cfg: entrada.cfg,
+        reservados: entrada.reservadosTerritorio,
+      })
+    : { regiao: part.regiao, donos: new Map<string, string>(), bloqueadas: [] };
+  ctx.regiao = territorio.regiao;
   const r = SOLVERS[perfil.estrategia].resolver(
     {
-      visitas: visitas.filter((v) => part.regiao.has(v.id)),
+      visitas: visitas.filter((v) => territorio.regiao.has(v.id)),
       equipes: entrada.equipes,
       fixas,
       ctx,
@@ -115,7 +144,10 @@ export function programar(
       .flat()
       .map((p) => p.id),
   );
-  let saida = { rotas: r.rotas, naoAtendidas: [...r.naoAtendidas, ...part.semEquipe] };
+  let saida = {
+    rotas: r.rotas,
+    naoAtendidas: [...r.naoAtendidas, ...part.semEquipe, ...territorio.bloqueadas],
+  };
   if (entrada.cfg.ordemEstritaPrioridade)
     saida = aplicarOrdemEstrita({
       ...saida,
@@ -132,11 +164,26 @@ export function programar(
     travadas,
     ctx,
   });
+  // 4. Exclusividade conferida no resultado final (o reparo pode ter movido paradas).
+  const ex = exclusividadeAtiva(entrada.cfg)
+    ? aplicarExclusividade({
+        rotas: v.rotas,
+        naoAtendidas: v.naoAtendidas,
+        paradas: todas,
+        travadas,
+        cfg: entrada.cfg,
+        reservados: entrada.reservadosTerritorio,
+        nomes: new Map(entrada.equipes.map((e) => [e.id, e.nome])),
+      })
+    : { rotas: v.rotas, naoAtendidas: v.naoAtendidas, conflitos: [] };
   const { regiao: _r, semEquipe: _s, ...particao } = part;
   return {
     ...r,
-    rotas: v.rotas,
-    naoAtendidas: v.naoAtendidas,
+    rotas: ex.rotas,
+    naoAtendidas: ex.naoAtendidas,
+    donosTerritorio: territorio.donos,
+    conflitosTerritorio: ex.conflitos,
+    equipesSemNota: equipesSemNota(ex.rotas, entrada.equipes, ex.naoAtendidas),
     conflitos: v.conflitos,
     autoCruzamentos: v.autoCruzamentos,
     particao,
@@ -148,3 +195,4 @@ export function programar(
 export { PERFIS, perfilPorId, resolverPerfil, type Perfil } from "./perfis";
 export { OBJETIVOS } from "./objetivos";
 export { descreverConflito, type ConflitoCruzamento } from "./semCruzamento";
+export { territorioDaVisita, type ConflitoTerritorio } from "./territorio";
