@@ -1,6 +1,7 @@
 /**
- * Conjuntos reais do projeto: planilhas de exemplo (Porto Alegre) e, se existir na máquina,
- * a simulação do RS (dados/simulacao-rs, gerada por scripts/gerar-simulacao-rs.mjs — fora do git).
+ * Conjuntos reais do projeto: planilhas de exemplo (Porto Alegre), o cenário do RS com 5.000
+ * equipamentos (public/exemplo-rs, gerado por scripts/gerar-cenario-rs.mjs) e, se existir na
+ * máquina, a simulação do RS (dados/simulacao-rs, gerada por scripts/gerar-simulacao-rs.mjs — fora do git).
  * Em todos os perfis: zero cruzamentos entre equipes, nenhum auto-cruzamento, nenhum conflito
  * e toda nota atribuída ou com motivo.
  *
@@ -21,6 +22,7 @@ if (relatorio) writeFileSync(relatorio, "");
 const conjuntos = [
   { nome: "exemplo (Porto Alegre)", pasta: "public/exemplo" },
   { nome: "simulação RS", pasta: "dados/simulacao-rs" },
+  { nome: "cenário RS (5.000 equipamentos)", pasta: "public/exemplo-rs" },
 ].filter((c) => existsSync(path.resolve(__dirname, "../../..", c.pasta, "equipes.xlsx")));
 
 describe.each(conjuntos)("$nome", ({ nome, pasta }) => {
