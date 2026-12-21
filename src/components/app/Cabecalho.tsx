@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeftRight,
+  CalendarDays,
   ChevronDown,
   ClipboardList,
   Download,
@@ -42,6 +43,7 @@ import { useParadasPorId, useRoteiros } from "@/hooks/useRoteiro";
 import { useTema } from "@/hooks/useTema";
 import { useAppStore } from "@/store/useAppStore";
 import { AutoRoteirizarDialog } from "./AutoRoteirizarDialog";
+import { ProgramarDiasDialog } from "./ProgramarDiasDialog";
 import { EquipesEditor } from "./EquipesEditor";
 import { AbrirDialog, SalvarDialog } from "./ProgramacoesDialogs";
 import { ConfigPopover } from "./ConfigPopover";
@@ -66,6 +68,7 @@ export function Cabecalho() {
   const { escuro, alternar } = useTema();
   const inputs = useRef<InputArquivosHandle>(null);
   const [auto, setAuto] = useState(false);
+  const [variosDias, setVariosDias] = useState(false);
   const [equipesAberto, setEquipesAberto] = useState(false);
   const [salvar, setSalvar] = useState(false);
   const [abrir, setAbrir] = useState(false);
@@ -189,6 +192,15 @@ export function Cabecalho() {
         <Button
           variant="header"
           size="sm"
+          onClick={() => setVariosDias(true)}
+          disabled={!dataset}
+          title="Programar vários dias (o que não couber ou for barrado pelo clima passa para o dia seguinte)"
+        >
+          <CalendarDays className="h-4 w-4" /> <span className="hidden xl:inline">Vários dias</span>
+        </Button>
+        <Button
+          variant="header"
+          size="sm"
           onClick={exportar}
           disabled={!dataset}
           title="Exportar para Excel"
@@ -236,6 +248,7 @@ export function Cabecalho() {
 
       <InputArquivos ref={inputs} />
       <AutoRoteirizarDialog aberto={auto} onOpenChange={setAuto} />
+      <ProgramarDiasDialog aberto={variosDias} onOpenChange={setVariosDias} />
       <SalvarDialog aberto={salvar} onOpenChange={setSalvar} />
       <AbrirDialog aberto={abrir} onOpenChange={setAbrir} />
       <Dialog open={equipesAberto} onOpenChange={setEquipesAberto}>

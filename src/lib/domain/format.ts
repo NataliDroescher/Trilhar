@@ -1,4 +1,5 @@
-export const fmtKm = (km: number) => `${km.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`;
+export const fmtKm = (km: number) =>
+  `${km.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`;
 
 export function fmtDuracao(min: number): string {
   const total = Math.round(min);
@@ -13,6 +14,16 @@ export const fmtData = (d: Date | null | undefined) => (d ? d.toLocaleDateString
 export function fmtDataIso(iso: string): string {
   const [y, m, d] = iso.split("-");
   return y && m && d ? `${d}/${m}/${y}` : iso;
+}
+
+const DIAS_SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+
+/** "AAAA-MM-DD" → "seg 22/12". */
+export function fmtDiaCurto(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return iso;
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return `${DIAS_SEMANA[dow]} ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
 }
 
 export function amanhaIso(): string {
