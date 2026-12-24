@@ -26,7 +26,6 @@ import { cn } from "@/lib/utils";
 import { useAppStore } from "@/store/useAppStore";
 import { Cabecalho } from "./Cabecalho";
 import { Marca } from "./Marca";
-import { PainelNotas } from "./PainelNotas";
 import { PainelRoteiros } from "./PainelRoteiros";
 import { DiagnosticoDialog } from "./DiagnosticoDialog";
 import { ImpressaoRoteiro } from "./ImpressaoRoteiro";
@@ -36,6 +35,7 @@ import { BarraAvisos } from "./despacho/BarraAvisos";
 import { Cronograma } from "./despacho/Cronograma";
 import { MenuLateral } from "./despacho/MenuLateral";
 import { PainelDetalhes } from "./despacho/PainelDetalhes";
+import { PainelEsquerdo } from "./despacho/PainelEsquerdo";
 import { InputArquivos, type InputArquivosHandle } from "./InputArquivos";
 
 const MapaNotas = lazy(() => import("./MapaNotas"));
@@ -115,7 +115,11 @@ function TelaDespacho({ mapa }: { mapa: ReactNode }) {
   return (
     <div className="flex min-h-0 min-w-0 flex-1">
       {!paineis.notas && (
-        <AbaRecolhida lado="esquerda" rotulo="Notas" onClick={() => setPainel("notas", true)} />
+        <AbaRecolhida
+          lado="esquerda"
+          rotulo="Notas e regiões"
+          onClick={() => setPainel("notas", true)}
+        />
       )}
       <Group
         orientation="horizontal"
@@ -126,15 +130,15 @@ function TelaDespacho({ mapa }: { mapa: ReactNode }) {
         {paineis.notas && (
           <>
             <Panel id="notas" defaultSize="320px" minSize="270px" maxSize="480px">
-              <aside aria-label="Notas" className="relative h-full bg-card">
+              <aside aria-label="Notas e regiões" className="relative h-full bg-card">
                 {dataset ? (
-                  <PainelNotas recolher={() => setPainel("notas", false)} />
+                  <PainelEsquerdo recolher={() => setPainel("notas", false)} />
                 ) : (
                   <PainelVazio />
                 )}
               </aside>
             </Panel>
-            <Divisor rotulo="Largura da lista de notas" />
+            <Divisor rotulo="Largura do painel da esquerda" />
           </>
         )}
         <Panel id="centro" minSize="340px">
@@ -276,7 +280,7 @@ function TelaCelular({ mapa }: { mapa: ReactNode }) {
               </TabsList>
             </div>
             <TabsContent value="notas" className="mt-0 min-h-0 flex-1 data-[state=inactive]:hidden">
-              <PainelNotas />
+              <PainelEsquerdo />
             </TabsContent>
             <TabsContent
               value="roteiros"

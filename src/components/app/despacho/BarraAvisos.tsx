@@ -13,6 +13,7 @@ export function BarraAvisos() {
   const chuva = useVisitasComChuva();
   const setFiltros = useAppStore((s) => s.setFiltros);
   const setEquipesVisiveis = useAppStore((s) => s.setEquipesVisiveis);
+  const setListaEsquerda = useAppStore((s) => s.setListaEsquerda);
   const setRecorte = useAppStore((s) => s.setRecorte);
   const setPainel = useAppStore((s) => s.setPainel);
   const setDetalhe = useAppStore((s) => s.setDetalhe);
@@ -26,6 +27,7 @@ export function BarraAvisos() {
     // O aviso vale para todas as equipes: com o menu Equipes ligado a lista sairia incompleta.
     setEquipesVisiveis([]);
     setRecorte({ rotulo, ids });
+    setListaEsquerda("notas");
     setPainel("notas", true);
   };
 

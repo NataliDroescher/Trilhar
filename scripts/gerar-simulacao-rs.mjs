@@ -84,15 +84,15 @@ const MUNICIPIOS = [
   // Sul
   ["Pelotas", -31.76, -52.35, 5, 0.03],
   ["Rio Grande", -32.05, -52.12, 3, 0.015],
-  ["Canguçu", -31.40, -52.68, 1, 0.02],
+  ["Canguçu", -31.4, -52.68, 1, 0.02],
   ["São Lourenço do Sul", -31.365, -51.985, 1, 0.008],
   ["Camaquã", -30.85, -51.81, 1, 0.025],
   ["Jaguarão", -32.56, -53.38, 1, 0.012],
   ["Arroio Grande", -32.24, -53.09, 1, 0.012],
   ["Santa Vitória do Palmar", -33.52, -53.37, 1, 0.012],
-  ["Piratini", -31.45, -53.10, 1, 0.015],
+  ["Piratini", -31.45, -53.1, 1, 0.015],
   // Campanha
-  ["Bagé", -31.33, -54.10, 3, 0.03],
+  ["Bagé", -31.33, -54.1, 3, 0.03],
   ["Dom Pedrito", -30.98, -54.67, 1, 0.02],
   ["Santana do Livramento", -30.89, -55.53, 2, 0.025],
   ["Rosário do Sul", -30.26, -54.91, 1, 0.015],
@@ -121,7 +121,7 @@ const MUNICIPIOS = [
   ["Faxinal do Soturno", -29.58, -53.45, 1, 0.01],
   // Vales (Taquari e Rio Pardo)
   ["Lajeado", -29.46, -51.97, 2, 0.02],
-  ["Estrela", -29.50, -51.95, 1, 0.012],
+  ["Estrela", -29.5, -51.95, 1, 0.012],
   ["Teutônia", -29.45, -51.81, 1, 0.012],
   ["Encantado", -29.24, -51.87, 1, 0.012],
   ["Santa Cruz do Sul", -29.72, -52.43, 3, 0.025],
@@ -130,7 +130,7 @@ const MUNICIPIOS = [
   ["Candelária", -29.67, -52.79, 1, 0.015],
   ["Sobradinho", -29.42, -53.03, 1, 0.012],
   // Missões e Noroeste
-  ["Santo Ângelo", -28.30, -54.26, 2, 0.025],
+  ["Santo Ângelo", -28.3, -54.26, 2, 0.025],
   ["São Luiz Gonzaga", -28.41, -54.96, 1, 0.02],
   ["Santa Rosa", -27.87, -54.48, 2, 0.025],
   ["Ijuí", -28.39, -53.91, 2, 0.025],
@@ -139,17 +139,17 @@ const MUNICIPIOS = [
   ["Horizontina", -27.63, -54.31, 1, 0.012],
   ["Santo Cristo", -27.83, -54.66, 1, 0.012],
   ["Cerro Largo", -28.15, -54.74, 1, 0.012],
-  ["Panambi", -28.29, -53.50, 1, 0.015],
+  ["Panambi", -28.29, -53.5, 1, 0.015],
   ["Giruá", -28.03, -54.35, 1, 0.012],
   ["Três de Maio", -27.78, -54.24, 1, 0.012],
   // Norte / Planalto
   ["Passo Fundo", -28.26, -52.41, 4, 0.03],
   ["Carazinho", -28.28, -52.79, 2, 0.02],
   ["Erechim", -27.63, -52.27, 2, 0.025],
-  ["Marau", -28.45, -52.20, 1, 0.015],
+  ["Marau", -28.45, -52.2, 1, 0.015],
   ["Soledade", -28.83, -52.51, 1, 0.015],
   ["Frederico Westphalen", -27.36, -53.39, 1, 0.015],
-  ["Palmeira das Missões", -27.90, -53.31, 1, 0.02],
+  ["Palmeira das Missões", -27.9, -53.31, 1, 0.02],
   ["Getúlio Vargas", -27.89, -52.23, 1, 0.012],
   ["Sarandi", -27.94, -52.92, 1, 0.012],
   ["Nonoai", -27.36, -52.77, 1, 0.012],
@@ -196,6 +196,20 @@ const BASES = [
   ["São Francisco de Paula", 250],
 ];
 
+/** Região e divisão fictícias: [região, divisão, números das equipes]. */
+const DIVISOES = [
+  ["DRM", "Divisão Metropolitana", [1, 2, 3]],
+  ["DRM", "Divisão Serra", [4, 5, 6]],
+  ["DRM", "Divisão Litoral", [7, 8, 34]],
+  ["DRM", "Divisão Vales", [23, 24]],
+  ["DRF", "Divisão Sul", [9, 10, 11, 12, 13]],
+  ["DRF", "Divisão Campanha", [14, 15, 16]],
+  ["DRF", "Divisão Fronteira Oeste", [17, 18, 19, 22]],
+  ["DRF", "Divisão Centro", [20, 21]],
+  ["DRF", "Divisão Missões", [25, 26, 27, 28, 29]],
+  ["DRF", "Divisão Planalto", [30, 31, 32, 33]],
+];
+
 const TIPOS_EQUIPAMENTO = [
   ["Poste", 5],
   ["Transformador", 4],
@@ -225,14 +239,46 @@ const SERVICOS = [
 ];
 const RUAS = ["Rua", "Av.", "Estrada", "Travessa", "Rodovia"];
 const NOMES_RUA = [
-  "das Flores", "dos Andradas", "Brasil", "Independência", "Farroupilha", "XV de Novembro",
-  "Sete de Setembro", "Bento Gonçalves", "Júlio de Castilhos", "Borges de Medeiros",
-  "Santos Dumont", "dos Imigrantes", "da Colônia", "do Comércio", "São José", "Rio Branco",
-  "Osvaldo Aranha", "Getúlio Vargas", "Tiradentes", "Marechal Floriano", "da Estação",
-  "General Câmara", "Venâncio Aires", "Ernesto Alves", "Duque de Caxias",
+  "das Flores",
+  "dos Andradas",
+  "Brasil",
+  "Independência",
+  "Farroupilha",
+  "XV de Novembro",
+  "Sete de Setembro",
+  "Bento Gonçalves",
+  "Júlio de Castilhos",
+  "Borges de Medeiros",
+  "Santos Dumont",
+  "dos Imigrantes",
+  "da Colônia",
+  "do Comércio",
+  "São José",
+  "Rio Branco",
+  "Osvaldo Aranha",
+  "Getúlio Vargas",
+  "Tiradentes",
+  "Marechal Floriano",
+  "da Estação",
+  "General Câmara",
+  "Venâncio Aires",
+  "Ernesto Alves",
+  "Duque de Caxias",
 ];
-const BAIRROS = ["Centro", "Vila Nova", "São José", "Industrial", "Primavera", "Bela Vista",
-  "Santa Teresa", "Interior", "Linha Nova", "Boa Vista", "Progresso", "Jardim América"];
+const BAIRROS = [
+  "Centro",
+  "Vila Nova",
+  "São José",
+  "Industrial",
+  "Primavera",
+  "Bela Vista",
+  "Santa Teresa",
+  "Interior",
+  "Linha Nova",
+  "Boa Vista",
+  "Progresso",
+  "Jardim América",
+];
 
 const ler = (nome) => {
   const wb = XLSX.read(readFileSync(path.join(raiz, "public", "exemplo", nome)));
@@ -303,6 +349,7 @@ const equipes = BASES.map(([cidade, kmMax], i) => {
   const m = porNome.get(cidade);
   if (!m) throw new Error(`Base sem município cadastrado: ${cidade}`);
   const b = ponto(m[1], m[2], Math.min(m[4], 0.008));
+  const [regiao, divisao] = DIVISOES.find(([, , ns]) => ns.includes(i + 1)) ?? [null, null];
   return {
     ID_Equipe: `EQP${String(i + 1).padStart(2, "0")}`,
     Nome: `Equipe${i + 1}`,
@@ -311,7 +358,9 @@ const equipes = BASES.map(([cidade, kmMax], i) => {
     Jornada_Horas: 8,
     Max_Servicos: 10,
     KM_Max: kmMax,
-    Regiao: cidade,
+    Cidade_Base: cidade,
+    Regiao: regiao,
+    Divisao: divisao,
   };
 });
 

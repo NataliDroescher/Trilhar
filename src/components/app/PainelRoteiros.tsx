@@ -29,6 +29,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -176,6 +177,7 @@ export function NaoAtendidas() {
   const definirSelecao = useAppStore((s) => s.definirSelecao);
   const setAba = useAppStore((s) => s.setAbaLateral);
   const setPainel = useAppStore((s) => s.setPainel);
+  const setListaEsquerda = useAppStore((s) => s.setListaEsquerda);
   const porId = useParadasPorId();
   if (!naoAtendidas.length) return null;
   return (
@@ -194,6 +196,7 @@ export function NaoAtendidas() {
           onClick={() => {
             definirSelecao(naoAtendidas.map((n) => n.idEquipamento));
             setAba("notas");
+            setListaEsquerda("notas");
             setPainel("notas", true);
           }}
         >
@@ -247,25 +250,11 @@ export function CartaoEquipe({ roteiro }: { roteiro: RoteiroEquipe }) {
   const { equipe, paradas, metricas } = roteiro;
   const [aberto, setAberto] = useState(true);
   const travadas = useAppStore((s) => s.travadas);
-  const reordenar = useAppStore((s) => s.reordenar);
   const otimizarEquipe = useAppStore((s) => s.otimizarEquipe);
   const travarEquipe = useAppStore((s) => s.travarEquipe);
   const setImpressao = useAppStore((s) => s.setImpressao);
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
   const todasTravadas = paradas.length > 0 && paradas.every((p) => travadas[p.id]);
   const violou = temViolacao(metricas);
-
-  const onDragEnd = (e: DragEndEvent) => {
-    if (!e.over || e.active.id === e.over.id) return;
-    const ids = paradas.map((p) => p.id);
-    reordenar(
-      equipe.id,
-      arrayMove(ids, ids.indexOf(String(e.active.id)), ids.indexOf(String(e.over.id))),
-    );
-  };
 
   const imprimir = () => {
     setImpressao(equipe.id);
@@ -376,25 +365,7 @@ export function CartaoEquipe({ roteiro }: { roteiro: RoteiroEquipe }) {
               Sem paradas atribuídas.
             </div>
           ) : (
-            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-              <SortableContext
-                items={paradas.map((p) => p.id)}
-                strategy={verticalListSortingStrategy}
-              >
-                <ol className="border-t">
-                  {paradas.map((p, i) => (
-                    <LinhaParada
-                      key={p.id}
-                      parada={p}
-                      ordem={i + 1}
-                      trecho={metricas.trechos[i]}
-                      equipe={equipe}
-                      travada={!!travadas[p.id]}
-                    />
-                  ))}
-                </ol>
-              </SortableContext>
-            </DndContext>
+            <ListaParadas roteiro={roteiro} />
           )}
           {metricas.retornoKm > 0 && (
             <div className="border-t px-3 py-1.5 text-[11px] text-muted-foreground">
@@ -404,6 +375,45 @@ export function CartaoEquipe({ roteiro }: { roteiro: RoteiroEquipe }) {
         </CollapsibleContent>
       </div>
     </Collapsible>
+  );
+}
+
+/** Paradas da equipe na ordem da rota: arrastar muda a ordem; cada linha trava, move ou remove. */
+export function ListaParadas({ roteiro }: { roteiro: RoteiroEquipe }) {
+  const { equipe, paradas, metricas } = roteiro;
+  const travadas = useAppStore((s) => s.travadas);
+  const reordenar = useAppStore((s) => s.reordenar);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  const onDragEnd = (e: DragEndEvent) => {
+    if (!e.over || e.active.id === e.over.id) return;
+    const ids = paradas.map((p) => p.id);
+    reordenar(
+      equipe.id,
+      arrayMove(ids, ids.indexOf(String(e.active.id)), ids.indexOf(String(e.over.id))),
+    );
+  };
+
+  return (
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+      <SortableContext items={paradas.map((p) => p.id)} strategy={verticalListSortingStrategy}>
+        <ol className="border-t">
+          {paradas.map((p, i) => (
+            <LinhaParada
+              key={p.id}
+              parada={p}
+              ordem={i + 1}
+              trecho={metricas.trechos[i]}
+              equipe={equipe}
+              travada={!!travadas[p.id]}
+            />
+          ))}
+        </ol>
+      </SortableContext>
+    </DndContext>
   );
 }
 
@@ -428,6 +438,13 @@ function LinhaParada({
   const removerAtribuicao = useAppStore((s) => s.removerAtribuicao);
   const atribuir = useAppStore((s) => s.atribuir);
   const focar = useAppStore((s) => s.focar);
+  const remover = () => {
+    removerAtribuicao([parada.id]);
+    toast.success(`${parada.id} saiu de ${equipe.nome}`, {
+      description: "Voltou para as notas não atribuídas.",
+      action: { label: "Desfazer", onClick: () => useAppStore.getState().desfazer() },
+    });
+  };
   return (
     <li
       ref={setNodeRef}
@@ -533,7 +550,7 @@ function LinhaParada({
           className="h-6 w-6"
           title="Remover da equipe"
           aria-label="Remover da equipe"
-          onClick={() => removerAtribuicao([parada.id])}
+          onClick={remover}
         >
           <X className="h-3.5 w-3.5" />
         </Button>

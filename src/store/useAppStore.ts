@@ -116,6 +116,9 @@ interface Estado {
    * não altera o roteiro nem a conferência de conflitos.
    */
   equipesVisiveis: string[];
+  /** O que o painel da esquerda mostra. */
+  listaEsquerda: ListaEsquerda;
+  setListaEsquerda: (l: ListaEsquerda) => void;
   setEquipesVisiveis: (ids: string[]) => void;
   filtros: Filtros;
   cfg: Configuracao;
@@ -250,6 +253,9 @@ interface Estado {
   setImpressao: (id: string | null) => void;
 }
 
+/** Painel da esquerda: notas ou equipes por região. */
+export type ListaEsquerda = "notas" | "regioes";
+
 export const PADRAO_EQUIPE = { maxServicos: 10, kmMax: 120 };
 
 /** Atributos que vêm da planilha de equipes e alimentam as restrições do motor. */
@@ -291,11 +297,13 @@ function mesclarEquipes(atuais: Equipe[], fonte: EquipeFonte[]): Equipe[] {
     if (i >= 0) {
       const atual = lista[i]!;
       if (!atual.manual) {
-        if (atual.restricoesManuais) lista[i] = { ...atual, nome: f.nome, base: f.base };
+        // Região e divisão vêm sempre da planilha.
+        const daPlanilha = { nome: f.nome, base: f.base, regiao: f.regiao, divisao: f.divisao };
+        if (atual.restricoesManuais) lista[i] = { ...atual, ...daPlanilha };
         else {
           const limpa = { ...atual };
           for (const k of ATRIBUTOS_PLANILHA) delete limpa[k];
-          lista[i] = { ...limpa, nome: f.nome, base: f.base, ...atributosDaFonte(f) };
+          lista[i] = { ...limpa, ...daPlanilha, ...atributosDaFonte(f) };
         }
       }
     } else {
@@ -418,6 +426,8 @@ export const useAppStore = create<Estado>()(
       opcaoAlternativa: null,
       selecao: [],
       equipesVisiveis: [],
+      listaEsquerda: "notas",
+      setListaEsquerda: (listaEsquerda) => set({ listaEsquerda }),
       setEquipesVisiveis: (ids) => set({ equipesVisiveis: ids }),
       filtros: { prioridades: [], tipo: null, status: "todos", busca: "" },
       cfg: CONFIG_PADRAO,

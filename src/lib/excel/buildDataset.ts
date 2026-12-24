@@ -131,6 +131,8 @@ const COLUNAS: Record<TipoArquivo, Record<string, string[]>> = {
     estoque: ["estoque", "materiais"],
     maxServicos: ["maxservicos", "servicosmax"],
     kmMax: ["kmmax", "kmmaximo"],
+    regiao: ["regiao"],
+    divisao: ["divisao"],
   },
 };
 
@@ -497,6 +499,10 @@ export function construirDataset(planilhas: PlanilhaLida[]): {
     if (maxServ !== null && maxServ > 0) eq.maxServicos = maxServ;
     const kmMax = parseNumero(get("equipes", l, "kmMax"));
     if (kmMax !== null && kmMax > 0) eq.kmMax = kmMax;
+    const regiao = texto(get("equipes", l, "regiao"));
+    if (regiao) eq.regiao = regiao;
+    const divisao = texto(get("equipes", l, "divisao"));
+    if (divisao) eq.divisao = divisao;
     equipesFonte.push(eq);
   }
   if (equipesInvalidas.length)

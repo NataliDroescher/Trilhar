@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useDraggable } from "@dnd-kit/core";
-import { GripVertical, PanelLeftClose, Search, Send, Undo2, X } from "lucide-react";
+import { GripVertical, Search, Send, Undo2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -23,7 +23,7 @@ import { DestinarDialog } from "./DestinarDialog";
 
 const LIMITE_LISTA = 400;
 
-export function PainelNotas({ recolher }: { recolher?: () => void }) {
+export function PainelNotas() {
   const dataset = useAppStore((s) => s.dataset);
   const filtros = useAppStore((s) => s.filtros);
   const recorte = useAppStore((s) => s.recorte);
@@ -63,21 +63,6 @@ export function PainelNotas({ recolher }: { recolher?: () => void }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {recolher && (
-        <div className="flex h-11 shrink-0 items-center justify-between border-b px-4">
-          <h2 className="text-sm font-semibold">Notas</h2>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="-mr-2 h-8 w-8"
-            aria-label="Recolher notas"
-            title="Recolher notas"
-            onClick={recolher}
-          >
-            <PanelLeftClose className="h-4 w-4" />
-          </Button>
-        </div>
-      )}
       <div className="grid grid-cols-3 gap-2 px-4 pt-3">
         <Contador rotulo="Notas" valor={contadores.total} />
         <Contador rotulo="Não atribuídas" valor={contadores.nao} destaque={contadores.nao > 0} />

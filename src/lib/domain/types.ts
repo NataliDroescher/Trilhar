@@ -104,6 +104,9 @@ export interface EquipeFonte {
   estoque?: Record<string, number> | undefined;
   maxServicos?: number | undefined;
   kmMax?: number | undefined;
+  /** Região (ex.: DRF, DRM) e divisão: só para visualização, não entram na roteirização. */
+  regiao?: string | undefined;
+  divisao?: string | undefined;
 }
 
 export interface Equipe extends EquipeFonte {

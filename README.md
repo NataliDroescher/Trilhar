@@ -320,7 +320,8 @@ sem elas o comportamento é o de antes. Listas usam `CODIGO:valor; CODIGO2:valor
 Notas do mesmo equipamento com janelas que não se cruzam viram visitas separadas (`EQ#2`).
 
 **equipes.xlsx**: `Habilidades`, `Inicio_Jornada`, `Almoco_Inicio`, `Almoco_Fim`,
-`Almoco_Min`, `Hora_Extra_Max_Min`, `Raio_Max_Km`, `Estoque`, `Max_Servicos`, `Km_Max`.
+`Almoco_Min`, `Hora_Extra_Max_Min`, `Raio_Max_Km`, `Estoque`, `Max_Servicos`, `Km_Max`,
+`Regiao`, `Divisao` (as duas últimas são só para a visualização "Por região" do painel esquerdo).
 
 ## Decisões e limitações
 
