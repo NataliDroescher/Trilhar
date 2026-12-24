@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Search, Send, Undo2, X } from "lucide-react";
+import { useDraggable } from "@dnd-kit/core";
+import { GripVertical, PanelLeftClose, Search, Send, Undo2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -11,6 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import type { Equipe, Parada } from "@/lib/domain/types";
 import { corEquipe, fmtDuracao } from "@/lib/domain/format";
 import { useAtribuicoes } from "@/hooks/useRoteiro";
 import { useParadasFiltradas } from "@/hooks/useParadasFiltradas";
@@ -21,16 +23,16 @@ import { DestinarDialog } from "./DestinarDialog";
 
 const LIMITE_LISTA = 400;
 
-export function PainelNotas() {
+export function PainelNotas({ recolher }: { recolher?: () => void }) {
   const dataset = useAppStore((s) => s.dataset);
   const filtros = useAppStore((s) => s.filtros);
+  const recorte = useAppStore((s) => s.recorte);
+  const setRecorte = useAppStore((s) => s.setRecorte);
   const setFiltros = useAppStore((s) => s.setFiltros);
   const selecao = useAppStore((s) => s.selecao);
-  const alternarSelecao = useAppStore((s) => s.alternarSelecao);
   const definirSelecao = useAppStore((s) => s.definirSelecao);
   const limparSelecao = useAppStore((s) => s.limparSelecao);
   const removerAtribuicao = useAppStore((s) => s.removerAtribuicao);
-  const focar = useAppStore((s) => s.focar);
   const equipes = useAppStore((s) => s.equipes);
   const atrib = useAtribuicoes();
   const filtradas = useParadasFiltradas();
@@ -61,6 +63,21 @@ export function PainelNotas() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      {recolher && (
+        <div className="flex h-11 shrink-0 items-center justify-between border-b px-4">
+          <h2 className="text-sm font-semibold">Notas</h2>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="-mr-2 h-8 w-8"
+            aria-label="Recolher notas"
+            title="Recolher notas"
+            onClick={recolher}
+          >
+            <PanelLeftClose className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
       <div className="grid grid-cols-3 gap-2 px-4 pt-3">
         <Contador rotulo="Notas" valor={contadores.total} />
         <Contador rotulo="Não atribuídas" valor={contadores.nao} destaque={contadores.nao > 0} />
@@ -68,7 +85,10 @@ export function PainelNotas() {
       </div>
       <div className="mt-2 grid grid-cols-4 gap-1.5 px-4">
         {contadores.p.map((v, i) => (
-          <div key={i} className="flex items-center justify-between rounded-md bg-muted px-2 py-1">
+          <div
+            key={i}
+            className="flex items-center justify-between rounded-md bg-muted px-1.5 py-1"
+          >
             <PrioridadeBadge prioridade={i + 1} className={i === 3 ? "after:content-['+']" : ""} />
             <span className="tabular text-sm font-semibold">{v}</span>
           </div>
@@ -132,17 +152,36 @@ export function PainelNotas() {
           className="w-full"
           aria-label="Filtrar por situação"
         >
-          <ToggleGroupItem value="todos" className="h-8 flex-1 text-xs">
+          <ToggleGroupItem
+            value="todos"
+            className="h-8 flex-1 whitespace-nowrap px-1 text-[11.5px]"
+          >
             Todos
           </ToggleGroupItem>
-          <ToggleGroupItem value="nao" className="h-8 flex-1 text-xs">
+          <ToggleGroupItem value="nao" className="h-8 flex-1 whitespace-nowrap px-1 text-[11.5px]">
             Não atribuídos
           </ToggleGroupItem>
-          <ToggleGroupItem value="sim" className="h-8 flex-1 text-xs">
+          <ToggleGroupItem value="sim" className="h-8 flex-1 whitespace-nowrap px-1 text-[11.5px]">
             Atribuídos
           </ToggleGroupItem>
         </ToggleGroup>
       </div>
+
+      {recorte && (
+        <div className="flex items-center justify-between gap-2 border-b bg-accent px-4 py-1.5 text-xs text-accent-foreground">
+          <span>
+            Mostrando só: <b>{recorte.rotulo}</b>
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-6 px-2 text-xs"
+            onClick={() => setRecorte(null)}
+          >
+            <X className="h-3.5 w-3.5" /> Ver todas
+          </Button>
+        </div>
+      )}
 
       <div className="flex items-center justify-between border-b px-4 py-2 text-xs text-muted-foreground">
         <label className="flex cursor-pointer items-center gap-2">
@@ -174,47 +213,7 @@ export function PainelNotas() {
             const eq = a ? equipesPorId.get(a.equipeId) : undefined;
             const sel = selSet.has(p.id);
             return (
-              <li
-                key={p.id}
-                className={cn(
-                  "group flex cursor-pointer gap-3 border-b border-border/60 px-4 py-2.5 transition-colors hover:bg-muted/60",
-                  sel && "bg-accent hover:bg-accent",
-                )}
-                onClick={(e) =>
-                  e.ctrlKey || e.metaKey || e.shiftKey ? alternarSelecao(p.id) : focar(p.id)
-                }
-              >
-                <Checkbox
-                  checked={sel}
-                  onCheckedChange={() => alternarSelecao(p.id)}
-                  onClick={(e) => e.stopPropagation()}
-                  className="mt-0.5"
-                  aria-label={`Selecionar ${p.id}`}
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <PrioridadeBadge prioridade={p.prioridade} />
-                    <span className="tabular text-[13px] font-semibold">{p.id}</span>
-                    <span className="truncate text-xs text-muted-foreground">{p.descricao}</span>
-                  </div>
-                  <div className="mt-0.5 truncate text-xs text-muted-foreground">{p.endereco}</div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px]">
-                    <span>
-                      <b className="tabular">{p.notas.length}</b> nota
-                      {p.notas.length > 1 ? "s" : ""}
-                    </span>
-                    <span className="tabular text-muted-foreground">{fmtDuracao(p.tempoMin)}</span>
-                    <span className="truncate text-muted-foreground">
-                      {[...new Set(p.notas.map((n) => n.tipoServico))].join(", ")}
-                    </span>
-                  </div>
-                </div>
-                {eq && (
-                  <div className="shrink-0 pt-0.5">
-                    <EquipeChip nome={`${a!.ordem}º · ${eq.nome}`} cor={corEquipe(eq.cor)} />
-                  </div>
-                )}
-              </li>
+              <ItemNota key={p.id} parada={p} selecionada={sel} equipe={eq} ordem={a?.ordem} />
             );
           })}
         </ul>
@@ -264,6 +263,73 @@ export function PainelNotas() {
       )}
       <DestinarDialog aberto={destinarAberto} onOpenChange={setDestinarAberto} />
     </div>
+  );
+}
+
+/** Nota da lista: clicar mostra no mapa; arrastar leva para uma equipe do cronograma. */
+function ItemNota({
+  parada: p,
+  selecionada: sel,
+  equipe: eq,
+  ordem,
+}: {
+  parada: Parada;
+  selecionada: boolean;
+  equipe: Equipe | undefined;
+  ordem: number | undefined;
+}) {
+  const alternarSelecao = useAppStore((s) => s.alternarSelecao);
+  const focar = useAppStore((s) => s.focar);
+  const { setNodeRef, listeners, isDragging } = useDraggable({
+    id: `nota:${p.id}`,
+    data: { visita: p.id },
+  });
+  return (
+    <li
+      ref={setNodeRef}
+      {...listeners}
+      className={cn(
+        "group flex cursor-pointer select-none gap-2 border-b border-border/60 px-4 py-2.5 transition-colors hover:bg-muted/60",
+        sel && "bg-accent hover:bg-accent",
+        isDragging && "opacity-50",
+      )}
+      onClick={(e) => (e.ctrlKey || e.metaKey || e.shiftKey ? alternarSelecao(p.id) : focar(p.id))}
+    >
+      <GripVertical
+        aria-hidden
+        className="-ml-2 mt-0.5 hidden h-4 w-4 shrink-0 cursor-grab text-muted-foreground/60 group-hover:text-foreground md:block"
+      />
+      <Checkbox
+        checked={sel}
+        onCheckedChange={() => alternarSelecao(p.id)}
+        onClick={(e) => e.stopPropagation()}
+        className="mt-0.5"
+        aria-label={`Selecionar ${p.id}`}
+      />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <PrioridadeBadge prioridade={p.prioridade} />
+          <span className="tabular text-[13px] font-semibold">{p.id}</span>
+          <span className="truncate text-xs text-muted-foreground">{p.descricao}</span>
+        </div>
+        <div className="mt-0.5 truncate text-xs text-muted-foreground">{p.endereco}</div>
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px]">
+          <span>
+            <b className="tabular">{p.notas.length}</b> nota
+            {p.notas.length > 1 ? "s" : ""}
+          </span>
+          <span className="tabular text-muted-foreground">{fmtDuracao(p.tempoMin)}</span>
+          <span className="truncate text-muted-foreground">
+            {[...new Set(p.notas.map((n) => n.tipoServico))].join(", ")}
+          </span>
+        </div>
+        {eq && (
+          <div className="mt-1.5">
+            <EquipeChip nome={`${ordem}º · ${eq.nome}`} cor={corEquipe(eq.cor)} />
+          </div>
+        )}
+      </div>
+    </li>
   );
 }
 

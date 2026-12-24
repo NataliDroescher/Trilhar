@@ -227,7 +227,7 @@ export function AutoRoteirizarDialog({
       aplicarComparacao(a, executar(outro));
       avisarCruzamentos({ conflitos: a.conflitos, ruas, avisos: a.avisos });
       toast.info(`Prévia gerada · ${perfilPorId(perfilId).nome}`, {
-        description: `${Object.values(a.rotas).flat().length} paradas · ${a.naoAtendidas.length} não atendidas. Confira no mapa e clique em Confirmar (ou Descartar).`,
+        description: `${Object.values(a.rotas).flat().length} paradas · ${a.naoAtendidas.length} não atendidas. Confira no mapa e clique em Aprovar (ou Descartar).`,
       });
       onOpenChange(false);
     } catch (e) {
@@ -245,7 +245,7 @@ export function AutoRoteirizarDialog({
     const outra = resultados?.find((r) => r.criterio !== opcao.criterio);
     if (outra) aplicarComparacao(opcao, outra);
     toast.info(`Prévia · ${perfilPorId(opcao.criterio).nome}`, {
-      description: "Confira no mapa e clique em Confirmar (ou Descartar).",
+      description: "Confira no mapa e clique em Aprovar (ou Descartar).",
     });
     onOpenChange(false);
   };
@@ -258,8 +258,8 @@ export function AutoRoteirizarDialog({
             <Route className="h-5 w-5 text-primary" /> Roteirizar automaticamente
           </DialogTitle>
           <DialogDescription>
-            Defina equipes e limites. O resultado aparece como prévia no mapa e só vale depois de
-            Confirmar. Atribuições travadas serão preservadas
+            Defina equipes e limites. O resultado aparece como sugestão no mapa e só vale depois de
+            Aprovar. Atribuições travadas serão preservadas
             {nTravadas > 0 ? ` (${nTravadas})` : ""}. Restrições duras (habilidade, janela, jornada,
             material, clima, dependência, raio) nunca são violadas: o que não couber fica sem
             atribuição, com o motivo.

@@ -80,6 +80,8 @@ export default function MapaNotas() {
   const conflitosRef = useRef<Leaflet.LayerGroup | null>(null);
   const marcadores = useRef(new Map<string, Leaflet.Marker>());
   const ajustouRef = useRef<unknown>(null);
+  const ajustouEm = useRef(0);
+  const ajustarRef = useRef<() => void>(() => {});
   const [pronto, setPronto] = useState(false);
   const [modo, setModo] = useState<Modo>("nenhum");
   const [agrupar, setAgrupar] = useState(true);
@@ -207,6 +209,7 @@ export default function MapaNotas() {
           useAppStore.getState().alternarSelecao(p.id);
           return;
         }
+        useAppStore.getState().setDetalhe({ tipo: "nota", id: p.id });
         const at = atrib.get(p.id);
         L.popup({ maxWidth: 300 })
           .setLatLng([p.lat, p.lng])
@@ -232,6 +235,7 @@ export default function MapaNotas() {
     pontosRef.current = grupo;
     if (ajustouRef.current !== dataset && paradas.length) {
       ajustouRef.current = dataset;
+      ajustouEm.current = Date.now();
       map.fitBounds(
         L.latLngBounds(paradas.map((p) => [p.lat, p.lng] as [number, number])).pad(0.08),
       );
@@ -276,13 +280,20 @@ export default function MapaNotas() {
         dashArray: "6 8",
         className: "rota-equipe",
       };
+      // Clicar na rota ou na base abre a equipe no painel de detalhes.
+      const abrirEquipe = () => {
+        if (!container.current?.closest(".modo-desenho"))
+          useAppStore.getState().setDetalhe({ tipo: "equipe", id: e.id });
+      };
       const tr = tracados.get(e.id);
       if (pts.length && tr && tr.trechos.length) {
         // Traçado pelas ruas (ORS/OSRM): um trecho por perna; seta no meio de cada trecho.
         tr.trechos.forEach((trecho, k) => {
           const linha = trecho.map((x) => [x.lat, x.lng] as [number, number]);
           const retorno = tr.comRetorno && k === tr.trechos.length - 1;
-          L.polyline(linha, retorno ? tracejada : solida).addTo(camada);
+          L.polyline(linha, retorno ? tracejada : solida)
+            .on("click", abrirEquipe)
+            .addTo(camada);
           const m = Math.floor(linha.length / 2);
           if (linha.length >= 2)
             seta(linha[Math.max(0, m - 1)]!, linha[Math.min(linha.length - 1, m)]!);
@@ -293,7 +304,7 @@ export default function MapaNotas() {
           [e.base.lat, e.base.lng],
           ...pts.map((p) => [p.lat, p.lng] as [number, number]),
         ];
-        L.polyline(linha, solida).addTo(camada);
+        L.polyline(linha, solida).on("click", abrirEquipe).addTo(camada);
         for (let i = 0; i < linha.length - 1; i++) seta(linha[i]!, linha[i + 1]!);
         if (cfg.retornarBase) {
           const u = pts[pts.length - 1]!;
@@ -315,8 +326,10 @@ export default function MapaNotas() {
           iconAnchor: [15, 15],
         }),
         zIndexOffset: 1000,
+        bubblingMouseEvents: true,
       })
         .bindTooltip(`Base · ${e.nome}`, { direction: "top", offset: [0, -14] })
+        .on("click", abrirEquipe)
         .addTo(camada);
     }
   }, [pronto, equipes, rotas, paradasPorId, tracados, cfg.retornarBase, tema]);
@@ -336,6 +349,7 @@ export default function MapaNotas() {
       : { conflitos: [], compartilhados: [] as TrechoCompartilhado[] };
     return {
       conflitos: [...linha, ...r.conflitos].map((c) => ({
+        equipes: c.equipes,
         nomes: c.nomes,
         visitas: c.visitas,
         ponto: c.ponto,
@@ -343,6 +357,26 @@ export default function MapaNotas() {
       compartilhados: r.compartilhados,
     };
   }, [rotas, equipes, paradasPorId, cfg.retornarBase, tracados, statusTracado]);
+
+  // O cronograma e o painel de detalhes usam a mesma conferência do mapa.
+  useEffect(() => {
+    useAppStore.getState().setCruzamentos(cruzamentos.conflitos);
+  }, [cruzamentos]);
+
+  // Os painéis da tela mudam o espaço do mapa sem mudar a janela: avisa o Leaflet.
+  useEffect(() => {
+    const el = container.current;
+    if (!pronto || !el || typeof ResizeObserver === "undefined") return;
+    const obs = new ResizeObserver(() => {
+      const map = mapRef.current;
+      if (!map || !el.clientWidth || !el.clientHeight) return;
+      map.invalidateSize({ pan: false });
+      // Os painéis abrem logo depois de carregar os dados: enquadra de novo no espaço que sobrou.
+      if (Date.now() - ajustouEm.current < 1500) ajustarRef.current();
+    });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [pronto]);
 
   // Pontos de conflito (sempre visíveis)
   useEffect(() => {
@@ -614,6 +648,7 @@ export default function MapaNotas() {
     if (!L || !map || !paradas.length) return;
     map.fitBounds(L.latLngBounds(paradas.map((p) => [p.lat, p.lng] as [number, number])).pad(0.08));
   };
+  ajustarRef.current = ajustar;
 
   const BotaoModo = ({
     m,
@@ -739,7 +774,7 @@ export default function MapaNotas() {
 
       {Object.values(rotas).some((r) => r.length) && (
         <div
-          className="mapa-controle-escuro absolute bottom-3 right-14 z-[500] rounded-lg border px-2.5 py-1.5 text-[11px] shadow-panel"
+          className="mapa-controle-escuro absolute bottom-6 right-14 z-[500] max-w-[calc(100%-19rem)] rounded-lg border px-2.5 py-1.5 text-[11px] shadow-panel"
           title={erroTracado ?? undefined}
         >
           {statusTracado === "carregando"

@@ -16,6 +16,8 @@ import { AJUSTES_VAZIOS, type AjustesViagem } from "@/lib/travel/ajustes";
 import { dataLocal, montarViagem, type MatrizDoDia } from "@/lib/travel/cliente";
 import type { Area } from "@/lib/travel/geometria";
 import type { PrevisaoDoDia } from "@/lib/weather/tipos";
+import type { Aprovacao } from "@/lib/despacho/aprovacao";
+import type { CruzamentoNaTela } from "@/lib/despacho/conflitos";
 import { otimizarOrdem } from "@/lib/routing/optimize";
 import { atribuirManual } from "@/lib/routing/manual";
 import { toast } from "sonner";
@@ -70,6 +72,31 @@ export interface OpcaoRoteirizacao {
   criterio: CriterioRoteirizacao;
 }
 
+/** O que o painel de detalhes mostra (null = conflitos e avisos do dia). */
+export type Detalhe = { tipo: "nota" | "equipe"; id: string } | null;
+
+/** Disposição do centro da tela de despacho. */
+export type VisaoDespacho = "mapa" | "cronograma" | "grade";
+
+export interface PaineisAbertos {
+  notas: boolean;
+  detalhes: boolean;
+  cronograma: boolean;
+}
+
+/** Fotografia do roteiro antes de uma mudança (para desfazer). */
+type Retrato = Pick<
+  Estado,
+  | "rotas"
+  | "travadas"
+  | "naoAtendidas"
+  | "criterioAtivo"
+  | "opcaoAlternativa"
+  | "previa"
+  | "reagendadasClima"
+>;
+const MAX_HISTORICO = 20;
+
 interface Estado {
   dataset: Dataset | null;
   diagnostico: Diagnostico | null;
@@ -90,6 +117,31 @@ interface Estado {
   foco: { id: string; n: number } | null;
   impressao: string | null;
   abaLateral: "notas" | "roteiros";
+
+  /** Tela de despacho: visão do centro, painéis abertos e o que está em detalhe. */
+  visao: VisaoDespacho;
+  setVisao: (v: VisaoDespacho) => void;
+  paineis: PaineisAbertos;
+  setPainel: (p: keyof PaineisAbertos, aberto: boolean) => void;
+  detalhe: Detalhe;
+  setDetalhe: (d: Detalhe) => void;
+  /** Lista de notas restrita a um aviso (ex.: notas com chuva); null = sem recorte. */
+  recorte: { rotulo: string; ids: string[] } | null;
+  setRecorte: (r: { rotulo: string; ids: string[] } | null) => void;
+  /** No cronograma, mostrar só as equipes com conflito. */
+  soConflitos: boolean;
+  setSoConflitos: (v: boolean) => void;
+  /** Cruzamentos conferidos pelo mapa (não persistido). */
+  cruzamentos: CruzamentoNaTela[];
+  setCruzamentos: (c: CruzamentoNaTela[]) => void;
+
+  /** Última aprovação do planejador; só vale enquanto o roteiro não mudar. */
+  aprovacao: Aprovacao | null;
+  aprovarProgramacao: () => void;
+  /** Mudanças de roteiro que podem ser desfeitas (não persistido). */
+  historico: Retrato[];
+  guardarHistorico: (antes: Retrato) => void;
+  desfazer: () => void;
 
   /** Cadastros do planejador (guardados no navegador até haver banco). */
   ajustesViagem: AjustesViagem;
@@ -186,6 +238,7 @@ interface Estado {
     rotas: Rotas;
     travadas: Record<string, boolean>;
     naoAtendidas: NaoAtendida[];
+    aprovacao?: Aprovacao | null | undefined;
   }) => void;
   novaProgramacao: () => void;
   setImpressao: (id: string | null) => void;
@@ -355,6 +408,46 @@ export const useAppStore = create<Estado>()(
       foco: null,
       impressao: null,
       abaLateral: "notas",
+      visao: "mapa",
+      setVisao: (visao) => set({ visao }),
+      paineis: {
+        notas: true,
+        // Em tela estreita os detalhes começam recolhidos, para sobrar espaço para o mapa.
+        detalhes: typeof window === "undefined" || window.innerWidth >= 1200,
+        cronograma: true,
+      },
+      setPainel: (p, aberto) => set((s) => ({ paineis: { ...s.paineis, [p]: aberto } })),
+      detalhe: null,
+      setDetalhe: (detalhe) =>
+        set((s) => ({
+          detalhe,
+          paineis: detalhe ? { ...s.paineis, detalhes: true } : s.paineis,
+        })),
+      recorte: null,
+      setRecorte: (recorte) => set({ recorte }),
+      soConflitos: false,
+      setSoConflitos: (soConflitos) => set({ soConflitos }),
+      cruzamentos: [],
+      setCruzamentos: (cruzamentos) => set({ cruzamentos }),
+      aprovacao: null,
+      aprovarProgramacao: () =>
+        set((s) => ({
+          previa: null,
+          selecao: [],
+          aprovacao: {
+            em: new Date().toISOString(),
+            data: s.programacao.data,
+            rotas: s.rotas,
+          },
+        })),
+      historico: [],
+      guardarHistorico: (antes) =>
+        set((s) => ({ historico: [...s.historico, antes].slice(-MAX_HISTORICO) })),
+      desfazer: () =>
+        set((s) => {
+          const antes = s.historico.at(-1);
+          return antes ? { ...antes, historico: s.historico.slice(0, -1) } : {};
+        }),
       ajustesViagem: AJUSTES_VAZIOS,
       requisitosTipo: {},
       matrizViagem: null,
@@ -452,6 +545,8 @@ export const useAppStore = create<Estado>()(
             fonte,
             equipes: mesclarEquipes(s.equipes, dataset.equipesFonte),
             selecao: s.selecao.filter((id) => ids.has(id)),
+            detalhe: null,
+            recorte: null,
           };
         }),
       setDiagnosticoAberto: (diagnosticoAberto) => set({ diagnosticoAberto }),
@@ -480,7 +575,11 @@ export const useAppStore = create<Estado>()(
       definirSelecao: (ids) => set({ selecao: [...new Set(ids)] }),
       adicionarSelecao: (ids) => set((s) => ({ selecao: [...new Set([...s.selecao, ...ids])] })),
       limparSelecao: () => set({ selecao: [] }),
-      focar: (id) => set((s) => ({ foco: { id, n: (s.foco?.n ?? 0) + 1 } })),
+      focar: (id) =>
+        set((s) => ({
+          foco: { id, n: (s.foco?.n ?? 0) + 1 },
+          detalhe: { tipo: "nota", id },
+        })),
 
       atribuir: (ids, equipeId) => {
         const s = get();
@@ -668,6 +767,10 @@ export const useAppStore = create<Estado>()(
           selecao: [],
           previa: null,
           abaLateral: "roteiros",
+          aprovacao: p.aprovacao ?? null,
+          historico: [],
+          detalhe: null,
+          recorte: null,
         }),
       novaProgramacao: () =>
         set((s) => ({
@@ -681,6 +784,10 @@ export const useAppStore = create<Estado>()(
           previa: null,
           equipes: s.equipes,
           reagendadasClima: [],
+          aprovacao: null,
+          historico: [],
+          detalhe: null,
+          recorte: null,
         })),
       setImpressao: (impressao) => set({ impressao }),
     }),
@@ -706,6 +813,7 @@ export const useAppStore = create<Estado>()(
           ...atual,
           ...p,
           cfg: { ...CONFIG_PADRAO, ...(p.cfg ?? {}) },
+          paineis: { ...atual.paineis, ...(p.paineis ?? {}) },
           ajustesViagem: { ...AJUSTES_VAZIOS, ...(p.ajustesViagem ?? {}) },
         };
       },
@@ -727,6 +835,9 @@ export const useAppStore = create<Estado>()(
         previa: s.previa,
         localizacoes: s.localizacoes,
         remarcacoesClima: s.remarcacoesClima,
+        aprovacao: s.aprovacao,
+        visao: s.visao,
+        paineis: s.paineis,
       }),
     },
   ),
