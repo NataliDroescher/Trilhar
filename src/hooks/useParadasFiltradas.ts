@@ -6,10 +6,13 @@ import { useAtribuicoes } from "./useRoteiro";
 export function useParadasFiltradas() {
   const dataset = useAppStore((s) => s.dataset);
   const filtros = useAppStore((s) => s.filtros);
+  const recorte = useAppStore((s) => s.recorte);
   const atrib = useAtribuicoes();
   return useMemo(() => {
     const busca = normalizeKey(filtros.busca);
+    const soIds = recorte ? new Set(recorte.ids) : null;
     return (dataset?.paradas ?? []).filter((p) => {
+      if (soIds && !soIds.has(p.id)) return false;
       if (filtros.prioridades.length && !filtros.prioridades.includes(Math.min(4, p.prioridade)))
         return false;
       if (filtros.tipo && !p.notas.some((n) => n.tipoServico === filtros.tipo)) return false;
@@ -23,5 +26,5 @@ export function useParadasFiltradas() {
       }
       return true;
     });
-  }, [dataset, filtros, atrib]);
+  }, [dataset, filtros, recorte, atrib]);
 }

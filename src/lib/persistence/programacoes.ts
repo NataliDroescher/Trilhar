@@ -6,6 +6,7 @@
  * trocar por um banco (ex.: um projeto Supabase próprio) sem mudar a interface.
  */
 import type { Configuracao, Equipe, NaoAtendida, Rotas } from "@/lib/domain/types";
+import type { Aprovacao } from "@/lib/despacho/aprovacao";
 import { CONFIG_PADRAO } from "@/lib/domain/types";
 
 export interface ProgramacaoResumo {
@@ -25,6 +26,8 @@ export interface ProgramacaoSalva {
   rotas: Rotas;
   travadas: Record<string, boolean>;
   naoAtendidas: NaoAtendida[];
+  /** Aprovação do planejador, se houver. */
+  aprovacao?: Aprovacao | null | undefined;
 }
 
 export interface ProgramacaoCarregada {
@@ -34,6 +37,8 @@ export interface ProgramacaoCarregada {
   rotas: Rotas;
   travadas: Record<string, boolean>;
   naoAtendidas: NaoAtendida[];
+  /** Aprovação do planejador, se houver. */
+  aprovacao?: Aprovacao | null | undefined;
 }
 
 export interface RepositorioProgramacoes {
@@ -106,6 +111,7 @@ export function repositorioLocal(armazenamento = criarArmazenamento()): Reposito
         rotas: r.rotas,
         travadas: r.travadas,
         naoAtendidas: r.naoAtendidas,
+        aprovacao: r.aprovacao ?? null,
       };
     },
     async excluir(id) {

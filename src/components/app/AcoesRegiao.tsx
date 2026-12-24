@@ -111,6 +111,7 @@ export function BannerPrevia({ compacto }: { compacto?: boolean }) {
   const confirmar = useAppStore((s) => s.confirmarPrevia);
   const descartar = useAppStore((s) => s.descartarPrevia);
   if (!previa) return null;
+  const sugestao = previa.origem === "automatica";
   const paradas = Object.values(rotas).flat().length;
   const antes = Object.values(previa.antes.rotas).flat().length;
   return (
@@ -124,19 +125,23 @@ export function BannerPrevia({ compacto }: { compacto?: boolean }) {
       )}
     >
       <span>
-        <b>Prévia do roteiro</b> · {paradas} parada(s)
+        <b>{sugestao ? "Sugestão do otimizador" : "Prévia do roteiro"}</b> · {paradas} parada(s)
         {paradas !== antes ? ` (${paradas - antes >= 0 ? "+" : ""}${paradas - antes})` : ""} ·{" "}
-        {naoAtendidas.length} sem atribuição · ainda não confirmado
+        {naoAtendidas.length} sem atribuição
+        {!sugestao && " · ainda não confirmado"}
       </span>
-      <Button
-        size="sm"
-        onClick={() => {
-          confirmar();
-          toast.success("Roteiro confirmado");
-        }}
-      >
-        <Check className="h-4 w-4" /> Confirmar
-      </Button>
+      {/* A sugestão do otimizador se aprova no botão do cabeçalho, com o resumo do dia. */}
+      {!sugestao && (
+        <Button
+          size="sm"
+          onClick={() => {
+            confirmar();
+            toast.success("Roteiro confirmado");
+          }}
+        >
+          <Check className="h-4 w-4" /> Confirmar
+        </Button>
+      )}
       <Button size="sm" variant="ghost" onClick={descartar}>
         <Undo2 className="h-4 w-4" /> Descartar
       </Button>

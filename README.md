@@ -280,7 +280,23 @@ provedor: **Open-Meteo** (sem chave), consultado pelo servidor.
   "Replanejar a partir de agora" mantém o que já foi feito (pela linha do tempo), recomeça cada
   equipe de onde ela está e refaz o resto com as vias, o clima e as cidades já atendidas no dia.
 
-## Cadastros (botão "Cadastros" no cabeçalho)
+## Tela de despacho
+
+- **Menu lateral**: Despacho, Equipes, Clima e vias, Planilhas e Cadastros. Salvar, abrir, exportar
+  e programar vários dias ficam em **Mais**, no cabeçalho.
+- **Três áreas**: notas à esquerda, mapa e programação por horário no centro, detalhes à direita.
+  Todas mudam de tamanho e podem ser recolhidas. No centro dá para trocar entre Mapa, Cronograma e
+  Grade (os cartões completos de cada equipe).
+- **Arrastar** uma nota da lista, ou um bloco da programação, para a linha de uma equipe atribui a
+  nota a ela. Se a nota faz parte da seleção, vai a seleção inteira. **Desfazer** volta uma mudança
+  de roteiro por vez.
+- **Precisa de você**: P1 sem equipe, equipes com conflito e notas com chuva; clicar mostra quais.
+- **Comparar** mostra lado a lado as duas opções geradas pelo otimizador.
+- **Aprovar programação**: o resultado do otimizador é uma sugestão até ser aprovado. Rotas que se
+  cruzam ou duas equipes na mesma cidade/bairro impedem a aprovação; limite de jornada, KM ou
+  serviços apenas avisa. Mudar o roteiro ou a data depois derruba a aprovação.
+
+## Cadastros (item "Cadastros" no menu lateral)
 
 - **Equipes**: habilidades e níveis, início e duração da jornada, almoço, hora extra, raio, estoque.
   Valores editados aqui têm precedência sobre a planilha.

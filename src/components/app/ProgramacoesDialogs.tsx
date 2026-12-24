@@ -55,6 +55,7 @@ export function SalvarDialog({
         rotas: s.rotas,
         travadas: s.travadas,
         naoAtendidas: s.naoAtendidas,
+        aprovacao: s.aprovacao,
       });
       setProgramacao({ id, nome: nome.trim(), data });
       toast.success("Programação salva");

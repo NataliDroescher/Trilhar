@@ -1,23 +1,14 @@
-import { perfilPorId } from "@/lib/scheduling/perfis";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
-  AlertTriangle,
-  ArrowLeftRight,
   CalendarDays,
   ChevronDown,
-  ClipboardList,
+  Columns2,
   Download,
-  FileSpreadsheet,
+  FilePlus2,
   FolderOpen,
-  FolderSearch,
-  Moon,
-  RefreshCw,
+  MoreHorizontal,
   Route,
   Save,
-  Sheet,
-  Sun,
-  Users,
-  FilePlus2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -25,54 +16,57 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { exportarExcel } from "@/lib/export/exportExcel";
-import { useFonteDados } from "@/hooks/useFonteDados";
+import type { SituacaoProgramacao } from "@/lib/despacho/aprovacao";
+import { useSituacao } from "@/hooks/useDespacho";
 import { useParadasPorId, useRoteiros } from "@/hooks/useRoteiro";
-import { useTema } from "@/hooks/useTema";
-import { useAppStore } from "@/store/useAppStore";
+import { useAppStore, type VisaoDespacho } from "@/store/useAppStore";
+import { cn } from "@/lib/utils";
 import { AutoRoteirizarDialog } from "./AutoRoteirizarDialog";
 import { ProgramarDiasDialog } from "./ProgramarDiasDialog";
-import { EquipesEditor } from "./EquipesEditor";
 import { AbrirDialog, SalvarDialog } from "./ProgramacoesDialogs";
 import { ConfigPopover } from "./ConfigPopover";
 import { Marca, SLOGAN } from "./Marca";
-import { InputArquivos, type InputArquivosHandle } from "./InputArquivos";
+import { BotaoAprovar } from "./despacho/BotaoAprovar";
+import { CompararDialog } from "./despacho/CompararDialog";
+
+const VISOES: { id: VisaoDespacho; nome: string }[] = [
+  { id: "mapa", nome: "Mapa" },
+  { id: "cronograma", nome: "Cronograma" },
+  { id: "grade", nome: "Grade" },
+];
+
+const SITUACAO: Record<SituacaoProgramacao, string> = {
+  vazia: "",
+  sugestao: "Sugestão, ainda não aprovada",
+  rascunho: "Rascunho, ainda não aprovada",
+  alterada: "Alterada depois de aprovada",
+  aprovada: "Programação aprovada",
+};
 
 export function Cabecalho() {
   const dataset = useAppStore((s) => s.dataset);
-  const diagnostico = useAppStore((s) => s.diagnostico);
+  const fonte = useAppStore((s) => s.fonte);
   const programacao = useAppStore((s) => s.programacao);
   const setProgramacao = useAppStore((s) => s.setProgramacao);
-  const setDiagAberto = useAppStore((s) => s.setDiagnosticoAberto);
   const naoAtendidas = useAppStore((s) => s.naoAtendidas);
-  const criterioAtivo = useAppStore((s) => s.criterioAtivo);
   const opcaoAlternativa = useAppStore((s) => s.opcaoAlternativa);
-  const alternarComparacao = useAppStore((s) => s.alternarComparacao);
   const cfg = useAppStore((s) => s.cfg);
+  const visao = useAppStore((s) => s.visao);
+  const setVisao = useAppStore((s) => s.setVisao);
   const novaProgramacao = useAppStore((s) => s.novaProgramacao);
-  const { fonte, abrirPasta, usarExemplo, recarregar } = useFonteDados();
   const roteiros = useRoteiros();
   const porId = useParadasPorId();
-  const { escuro, alternar } = useTema();
-  const inputs = useRef<InputArquivosHandle>(null);
+  const situacao = useSituacao();
   const [auto, setAuto] = useState(false);
   const [variosDias, setVariosDias] = useState(false);
-  const [equipesAberto, setEquipesAberto] = useState(false);
   const [salvar, setSalvar] = useState(false);
   const [abrir, setAbrir] = useState(false);
-  const avisos = diagnostico?.itens.filter((i) => i.severidade !== "info").length ?? 0;
+  const [comparar, setComparar] = useState(false);
 
   const exportar = () => {
     if (!roteiros.some((r) => r.paradas.length)) {
@@ -91,179 +85,105 @@ export function Cabecalho() {
 
   return (
     <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-header-border bg-header px-3 py-2 text-header-foreground sm:px-4">
-      <div className="flex items-center gap-2.5 pr-2">
+      <div className="flex items-center gap-2.5" title={SLOGAN}>
         <Marca />
-        <div className="leading-tight" title={SLOGAN}>
-          <div className="hidden text-[11px] text-header-muted sm:block">
-            {fonte ? fonte.nome : "Nenhuma pasta carregada"}
-            {programacao.id && ` · ${programacao.nome}`}
-          </div>
+        <div className="hidden max-w-[180px] truncate text-[11px] text-header-muted min-[1400px]:block">
+          {fonte ? fonte.nome : "Nenhuma pasta carregada"}
+          {programacao.id && ` · ${programacao.nome}`}
         </div>
       </div>
 
-      <div className="flex items-center gap-1">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="headerOutline" size="sm">
-              <FolderSearch className="h-4 w-4" /> Dados{" "}
-              <ChevronDown className="h-3.5 w-3.5 opacity-70" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-64">
-            <DropdownMenuItem onClick={() => abrirPasta(() => inputs.current?.abrirPasta())}>
-              <FolderOpen className="h-4 w-4" /> Selecionar pasta…
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => inputs.current?.abrirArquivos()}>
-              <FileSpreadsheet className="h-4 w-4" /> Selecionar arquivos .xlsx…
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={usarExemplo}>
-              <Sheet className="h-4 w-4" /> Usar planilhas de exemplo
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <a href="/exemplo/planilhas-exemplo.zip" download>
-                <Download className="h-4 w-4" /> Baixar planilhas de exemplo (.zip)
-              </a>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <Button
-          variant="header"
-          size="sm"
-          onClick={recarregar}
-          disabled={!fonte}
-          title="Recarregar dados"
-        >
-          <RefreshCw className="h-4 w-4" />{" "}
-          <span className="hidden 2xl:inline">Recarregar dados</span>
-        </Button>
-        {diagnostico && (
-          <Button
-            variant="header"
-            size="sm"
-            onClick={() => setDiagAberto(true)}
-            title="Diagnóstico de dados"
-          >
-            <AlertTriangle className={avisos ? "h-4 w-4 text-signal" : "h-4 w-4"} />
-            <span className="hidden 2xl:inline">Diagnóstico</span>
-            {avisos > 0 && (
-              <span className="tabular rounded bg-signal px-1 text-[10px] font-bold text-signal-foreground">
-                {avisos}
-              </span>
+      <Input
+        type="date"
+        value={programacao.data}
+        onChange={(e) => e.target.value && setProgramacao({ data: e.target.value })}
+        className="h-8 w-[136px] border-header-border bg-transparent text-xs text-header-foreground [color-scheme:dark]"
+        aria-label="Data do atendimento"
+        title="Data do atendimento"
+      />
+
+      <div
+        role="group"
+        aria-label="Visão da tela"
+        className="hidden rounded-lg border border-header-border p-0.5 md:flex"
+      >
+        {VISOES.map((v) => (
+          <button
+            key={v.id}
+            aria-pressed={visao === v.id}
+            onClick={() => setVisao(v.id)}
+            className={cn(
+              "h-7 rounded-md px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-header-muted",
+              visao === v.id
+                ? "bg-header-foreground text-header"
+                : "text-header-foreground hover:bg-header-border/70",
             )}
-          </Button>
-        )}
+          >
+            {v.nome}
+          </button>
+        ))}
       </div>
 
-      <div className="ml-auto flex flex-wrap items-center gap-1">
-        {criterioAtivo && (
-          <span className="hidden rounded-full bg-header-border px-2 py-1 text-[10px] font-semibold sm:inline">
-            {perfilPorId(criterioAtivo).nome}
+      <div className="ml-auto flex flex-wrap items-center gap-1.5">
+        {SITUACAO[situacao] && (
+          <span className="hidden text-xs text-header-muted min-[1400px]:inline" role="status">
+            {SITUACAO[situacao]}
           </span>
         )}
         {opcaoAlternativa && (
           <Button
-            variant="header"
+            variant="headerOutline"
             size="sm"
-            onClick={alternarComparacao}
-            title="Alternar para a outra opção"
+            onClick={() => setComparar(true)}
+            title="Ver as duas opções lado a lado"
           >
-            <ArrowLeftRight className="h-4 w-4" />
-            <span className="hidden xl:inline">Alternar opção</span>
+            <Columns2 className="h-4 w-4" /> <span className="hidden lg:inline">Comparar</span>
           </Button>
         )}
-        <label className="hidden items-center gap-1.5 text-xs text-header-muted sm:flex">
-          <span className="hidden 2xl:inline">Atendimento</span>
-          <Input
-            type="date"
-            value={programacao.data}
-            onChange={(e) => e.target.value && setProgramacao({ data: e.target.value })}
-            className="h-8 w-[136px] border-header-border bg-transparent text-xs text-header-foreground [color-scheme:dark]"
-            aria-label="Data do atendimento"
-          />
-        </label>
-        <Button variant="header" size="sm" onClick={() => setEquipesAberto(true)}>
-          <Users className="h-4 w-4" /> <span className="hidden lg:inline">Equipes</span>
-        </Button>
-        <Button variant="signal" size="sm" onClick={() => setAuto(true)} disabled={!dataset}>
-          <Route className="h-4 w-4" /> <span className="sm:hidden">Roteirizar</span>
-          <span className="hidden sm:inline">Roteirizar automaticamente</span>
-        </Button>
         <Button
-          variant="header"
+          variant={situacao === "vazia" ? "signal" : "headerOutline"}
           size="sm"
-          onClick={() => setVariosDias(true)}
+          onClick={() => setAuto(true)}
           disabled={!dataset}
-          title="Programar vários dias (o que não couber ou for barrado pelo clima passa para o dia seguinte)"
+          title="Roteirizar automaticamente"
         >
-          <CalendarDays className="h-4 w-4" /> <span className="hidden xl:inline">Vários dias</span>
+          <Route className="h-4 w-4" /> Roteirizar
         </Button>
-        <Button
-          variant="header"
-          size="sm"
-          onClick={exportar}
-          disabled={!dataset}
-          title="Exportar para Excel"
-        >
-          <Download className="h-4 w-4" /> <span className="hidden xl:inline">Exportar</span>
-        </Button>
-        <Button
-          variant="header"
-          size="sm"
-          onClick={() => setSalvar(true)}
-          title="Salvar programação"
-        >
-          <Save className="h-4 w-4" /> <span className="hidden xl:inline">Salvar</span>
-        </Button>
-        <Button variant="header" size="sm" onClick={() => setAbrir(true)} title="Abrir programação">
-          <FolderOpen className="h-4 w-4" /> <span className="hidden xl:inline">Abrir</span>
-        </Button>
-        <Button
-          variant="header"
-          size="sm"
-          onClick={() => useAppStore.getState().abrirCadastros("equipes")}
-          title="Cadastros: equipes, tipos de serviço e deslocamento"
-        >
-          <ClipboardList className="h-4 w-4" /> <span className="hidden xl:inline">Cadastros</span>
-        </Button>
+        <BotaoAprovar variant={situacao === "vazia" ? "headerOutline" : "signal"} />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="header" size="sm">
+              <MoreHorizontal className="h-4 w-4" /> Mais
+              <ChevronDown className="h-3.5 w-3.5 opacity-70" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-60">
+            <DropdownMenuItem onClick={() => setVariosDias(true)} disabled={!dataset}>
+              <CalendarDays className="h-4 w-4" /> Programar vários dias
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={exportar} disabled={!dataset}>
+              <Download className="h-4 w-4" /> Exportar para Excel
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => setSalvar(true)}>
+              <Save className="h-4 w-4" /> Salvar programação
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setAbrir(true)}>
+              <FolderOpen className="h-4 w-4" /> Abrir programação
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={novaProgramacao}>
+              <FilePlus2 className="h-4 w-4" /> Nova programação
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <ConfigPopover />
-        <Button
-          variant="header"
-          size="icon"
-          onClick={alternar}
-          aria-label={escuro ? "Usar tema claro" : "Usar tema escuro"}
-        >
-          {escuro ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-        </Button>
-        <Button
-          variant="header"
-          size="icon"
-          onClick={novaProgramacao}
-          title="Nova programação"
-          aria-label="Nova programação"
-        >
-          <FilePlus2 className="h-4 w-4" />
-        </Button>
       </div>
 
-      <InputArquivos ref={inputs} />
       <AutoRoteirizarDialog aberto={auto} onOpenChange={setAuto} />
       <ProgramarDiasDialog aberto={variosDias} onOpenChange={setVariosDias} />
       <SalvarDialog aberto={salvar} onOpenChange={setSalvar} />
       <AbrirDialog aberto={abrir} onOpenChange={setAbrir} />
-      <Dialog open={equipesAberto} onOpenChange={setEquipesAberto}>
-        <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col">
-          <DialogHeader>
-            <DialogTitle>Equipes</DialogTitle>
-            <DialogDescription>
-              Marque quem trabalha amanhã, ajuste os limites ou cadastre equipes manualmente.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="-mx-6 min-h-0 flex-1 overflow-y-auto px-6 pb-1">
-            <EquipesEditor />
-          </div>
-        </DialogContent>
-      </Dialog>
+      <CompararDialog aberto={comparar} onOpenChange={setComparar} />
     </header>
   );
 }

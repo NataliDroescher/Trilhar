@@ -52,17 +52,13 @@ import { RiscoClima } from "./RiscoClima";
 import { AvisosDia } from "./AvisosDia";
 import { BannerPrevia } from "./AcoesRegiao";
 
-export function PainelRoteiros() {
+/** `grade`: ocupa o centro da tela, com os cartões das equipes em colunas. */
+export function PainelRoteiros({ grade }: { grade?: boolean }) {
   const roteiros = useRoteiros();
-  const naoAtendidas = useAppStore((s) => s.naoAtendidas);
-  const remarcacoes = useAppStore((s) => s.remarcacoesClima);
   const limparRotas = useAppStore((s) => s.limparRotas);
-  const definirSelecao = useAppStore((s) => s.definirSelecao);
-  const setAba = useAppStore((s) => s.setAbaLateral);
   const criterioAtivo = useAppStore((s) => s.criterioAtivo);
   const opcaoAlternativa = useAppStore((s) => s.opcaoAlternativa);
   const alternarComparacao = useAppStore((s) => s.alternarComparacao);
-  const porId = useParadasPorId();
   const matrizViagem = useAppStore((s) => s.matrizViagem);
   const provedor = useAppStore(provedorEfetivo);
   const visiveis = roteiros.filter((r) => r.paradas.length || r.equipe.ativa);
@@ -152,80 +148,97 @@ export function PainelRoteiros() {
       <BannerPrevia compacto />
       <RiscoClima />
       <AvisosDia />
-      <div className="space-y-3 p-3">
+      <div
+        className={
+          grade
+            ? "grid items-start gap-3 p-3 [grid-template-columns:repeat(auto-fill,minmax(340px,1fr))]"
+            : "space-y-3 p-3"
+        }
+      >
         {visiveis.map((r) => (
           <CartaoEquipe key={r.equipe.id} roteiro={r} />
         ))}
-        {naoAtendidas.length > 0 && (
-          <div className="rounded-lg border border-destructive/40 bg-card shadow-panel">
-            <div className="flex items-center justify-between border-b px-3 py-2.5">
-              <div className="flex items-center gap-2 font-display text-sm font-semibold">
-                <MapPinOff className="h-4 w-4 text-destructive" /> Não atendidas
-                <span className="tabular rounded bg-destructive/10 px-1.5 text-xs text-destructive">
-                  {naoAtendidas.length}
-                </span>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 text-xs"
-                onClick={() => {
-                  definirSelecao(naoAtendidas.map((n) => n.idEquipamento));
-                  setAba("notas");
-                }}
-              >
-                Selecionar todas
-              </Button>
-            </div>
-            <ul className="max-h-72 overflow-y-auto">
-              {naoAtendidas.map((n) => {
-                const p = porId.get(n.idEquipamento);
-                return (
-                  <li
-                    key={n.idEquipamento}
-                    title={n.detalhes?.join("\n")}
-                    className="flex items-center gap-2 border-b border-border/60 px-3 py-2 text-xs last:border-0"
-                  >
-                    {p && <PrioridadeBadge prioridade={p.prioridade} />}
-                    <span className="tabular font-semibold">{n.idEquipamento}</span>
-                    <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                      {p?.endereco}
-                    </span>
-                    <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10.5px] font-medium">
-                      {n.motivo}
-                    </span>
-                    {n.remarcarPara && (
-                      <span
-                        className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10.5px] font-medium text-primary"
-                        title="Dia em que a nota entrou na programação de vários dias"
-                      >
-                        → {fmtDataIso(n.remarcarPara).slice(0, 5)}
-                      </span>
-                    )}
-                    {!n.remarcarPara &&
-                      n.motivo === "Restrição climática" &&
-                      n.idEquipamento in remarcacoes && (
-                        <span
-                          className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10.5px] font-medium text-primary"
-                          title="Próximo dia bom pela previsão; entra na programação desse dia pela prioridade"
-                        >
-                          {remarcacoes[n.idEquipamento]
-                            ? `→ ${fmtDataIso(remarcacoes[n.idEquipamento]!).slice(0, 5)}`
-                            : "sem dia bom em 7 dias"}
-                        </span>
-                      )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
+        <NaoAtendidas />
       </div>
     </div>
   );
 }
 
-function CartaoEquipe({ roteiro }: { roteiro: RoteiroEquipe }) {
+/** Notas que ficaram de fora, com o motivo de cada uma. */
+export function NaoAtendidas() {
+  const naoAtendidas = useAppStore((s) => s.naoAtendidas);
+  const remarcacoes = useAppStore((s) => s.remarcacoesClima);
+  const definirSelecao = useAppStore((s) => s.definirSelecao);
+  const setAba = useAppStore((s) => s.setAbaLateral);
+  const setPainel = useAppStore((s) => s.setPainel);
+  const porId = useParadasPorId();
+  if (!naoAtendidas.length) return null;
+  return (
+    <div className="rounded-lg border border-destructive/40 bg-card shadow-panel">
+      <div className="flex items-center justify-between border-b px-3 py-2.5">
+        <div className="flex items-center gap-2 font-display text-sm font-semibold">
+          <MapPinOff className="h-4 w-4 text-destructive" /> Não atendidas
+          <span className="tabular rounded bg-destructive/10 px-1.5 text-xs text-destructive">
+            {naoAtendidas.length}
+          </span>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 text-xs"
+          onClick={() => {
+            definirSelecao(naoAtendidas.map((n) => n.idEquipamento));
+            setAba("notas");
+            setPainel("notas", true);
+          }}
+        >
+          Selecionar todas
+        </Button>
+      </div>
+      <ul className="max-h-72 overflow-y-auto">
+        {naoAtendidas.map((n) => {
+          const p = porId.get(n.idEquipamento);
+          return (
+            <li
+              key={n.idEquipamento}
+              title={n.detalhes?.join("\n")}
+              className="flex items-center gap-2 border-b border-border/60 px-3 py-2 text-xs last:border-0"
+            >
+              {p && <PrioridadeBadge prioridade={p.prioridade} />}
+              <span className="tabular font-semibold">{n.idEquipamento}</span>
+              <span className="min-w-0 flex-1 truncate text-muted-foreground">{p?.endereco}</span>
+              <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10.5px] font-medium">
+                {n.motivo}
+              </span>
+              {n.remarcarPara && (
+                <span
+                  className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10.5px] font-medium text-primary"
+                  title="Dia em que a nota entrou na programação de vários dias"
+                >
+                  → {fmtDataIso(n.remarcarPara).slice(0, 5)}
+                </span>
+              )}
+              {!n.remarcarPara &&
+                n.motivo === "Restrição climática" &&
+                n.idEquipamento in remarcacoes && (
+                  <span
+                    className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10.5px] font-medium text-primary"
+                    title="Próximo dia bom pela previsão; entra na programação desse dia pela prioridade"
+                  >
+                    {remarcacoes[n.idEquipamento]
+                      ? `→ ${fmtDataIso(remarcacoes[n.idEquipamento]!).slice(0, 5)}`
+                      : "sem dia bom em 7 dias"}
+                  </span>
+                )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+export function CartaoEquipe({ roteiro }: { roteiro: RoteiroEquipe }) {
   const { equipe, paradas, metricas } = roteiro;
   const [aberto, setAberto] = useState(true);
   const travadas = useAppStore((s) => s.travadas);
@@ -277,7 +290,7 @@ function CartaoEquipe({ roteiro }: { roteiro: RoteiroEquipe }) {
                   !aberto && "-rotate-90",
                 )}
               />
-              <span className="truncate font-display text-sm font-semibold">{equipe.nome}</span>
+              <span className="line-clamp-2 font-display text-sm font-semibold">{equipe.nome}</span>
               <span className="tabular shrink-0 text-xs text-muted-foreground">
                 {paradas.length} paradas
               </span>
