@@ -111,6 +111,12 @@ interface Estado {
   criterioAtivo: CriterioRoteirizacao | null;
   opcaoAlternativa: OpcaoRoteirizacao | null;
   selecao: string[];
+  /**
+   * Equipes visíveis no mapa e nas listas (menu Equipes). Vazio = todas. Só visualização:
+   * não altera o roteiro nem a conferência de conflitos.
+   */
+  equipesVisiveis: string[];
+  setEquipesVisiveis: (ids: string[]) => void;
   filtros: Filtros;
   cfg: Configuracao;
   programacao: Programacao;
@@ -269,6 +275,15 @@ function proximaCor(equipes: Equipe[]): number {
   return (equipes.length % 8) + 1;
 }
 
+/** Equipes salvas por uma versão sem limite de KM/serviços: completa com o padrão. */
+export function completarEquipes(equipes: Equipe[]): Equipe[] {
+  return equipes.map((e) => ({
+    ...e,
+    maxServicos: e.maxServicos ?? PADRAO_EQUIPE.maxServicos,
+    kmMax: e.kmMax ?? PADRAO_EQUIPE.kmMax,
+  }));
+}
+
 function mesclarEquipes(atuais: Equipe[], fonte: EquipeFonte[]): Equipe[] {
   const lista = [...atuais];
   for (const f of fonte) {
@@ -402,6 +417,8 @@ export const useAppStore = create<Estado>()(
       criterioAtivo: null,
       opcaoAlternativa: null,
       selecao: [],
+      equipesVisiveis: [],
+      setEquipesVisiveis: (ids) => set({ equipesVisiveis: ids }),
       filtros: { prioridades: [], tipo: null, status: "todos", busca: "" },
       cfg: CONFIG_PADRAO,
       programacao: { id: null, nome: "", data: amanhaIso() },
@@ -758,7 +775,7 @@ export const useAppStore = create<Estado>()(
         set({
           programacao: p.programacao,
           cfg: p.cfg,
-          equipes: p.equipes,
+          equipes: completarEquipes(p.equipes),
           rotas: p.rotas,
           travadas: p.travadas,
           naoAtendidas: p.naoAtendidas,
@@ -812,6 +829,7 @@ export const useAppStore = create<Estado>()(
         return {
           ...atual,
           ...p,
+          equipes: completarEquipes(p.equipes ?? atual.equipes),
           cfg: { ...CONFIG_PADRAO, ...(p.cfg ?? {}) },
           paineis: { ...atual.paineis, ...(p.paineis ?? {}) },
           ajustesViagem: { ...AJUSTES_VAZIOS, ...(p.ajustesViagem ?? {}) },
@@ -849,6 +867,18 @@ export function mapaAtribuicao(rotas: Rotas): Map<string, { equipeId: string; or
   for (const [eq, ids] of Object.entries(rotas))
     ids.forEach((id, i) => m.set(id, { equipeId: eq, ordem: i + 1 }));
   return m;
+}
+
+/**
+ * Equipes visíveis de fato: as escolhidas que ainda estão no roteiro (receberam notas).
+ * null = todas (nada escolhido, ou nenhuma das escolhidas está no roteiro novo).
+ */
+export function equipesVisiveisEfetivas(
+  escolhidas: readonly string[],
+  rotas: Rotas,
+): ReadonlySet<string> | null {
+  const ids = escolhidas.filter((id) => (rotas[id]?.length ?? 0) > 0);
+  return ids.length ? new Set(ids) : null;
 }
 
 /** Provedor de viagem em uso: escolha do planejador ou, se não houver, o padrão do servidor. */

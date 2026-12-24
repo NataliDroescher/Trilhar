@@ -8,6 +8,7 @@ import type { Parada } from "@/lib/domain/types";
 import type { ConflitoEquipe } from "@/lib/despacho/conflitos";
 import type { Trecho } from "@/lib/routing/metrics";
 import { useConflitos } from "@/hooks/useDespacho";
+import { useEquipesVisiveis } from "@/hooks/useEquipesVisiveis";
 import { useRoteiros, type RoteiroEquipe } from "@/hooks/useRoteiro";
 import { useAppStore } from "@/store/useAppStore";
 import { cn } from "@/lib/utils";
@@ -34,8 +35,15 @@ export function Cronograma({ podeRecolher }: { podeRecolher?: boolean }) {
   const soConflitos = useAppStore((s) => s.soConflitos);
   const setSoConflitos = useAppStore((s) => s.setSoConflitos);
   const setPainel = useAppStore((s) => s.setPainel);
-  const visiveis = roteiros.filter((r) => r.paradas.length || r.equipe.ativa);
-  const linhas = soConflitos ? visiveis.filter((r) => conflitos.has(r.equipe.id)) : visiveis;
+  const filtro = useEquipesVisiveis();
+  // "Só com conflito" mostra todas as equipes com conflito, mesmo as fora do menu Equipes.
+  const linhas = roteiros.filter((r) =>
+    soConflitos
+      ? conflitos.has(r.equipe.id)
+      : filtro
+        ? filtro.has(r.equipe.id)
+        : r.paradas.length || r.equipe.ativa,
+  );
 
   const escala = useMemo<Escala>(() => {
     const lista = roteiros.filter((r) => r.paradas.length || r.equipe.ativa);

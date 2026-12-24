@@ -30,6 +30,7 @@ import { AutoRoteirizarDialog } from "./AutoRoteirizarDialog";
 import { ProgramarDiasDialog } from "./ProgramarDiasDialog";
 import { AbrirDialog, SalvarDialog } from "./ProgramacoesDialogs";
 import { ConfigPopover } from "./ConfigPopover";
+import { FiltroEquipe } from "./FiltroEquipe";
 import { Marca, SLOGAN } from "./Marca";
 import { BotaoAprovar } from "./despacho/BotaoAprovar";
 import { CompararDialog } from "./despacho/CompararDialog";
@@ -140,6 +141,7 @@ export function Cabecalho() {
             <Columns2 className="h-4 w-4" /> <span className="hidden lg:inline">Comparar</span>
           </Button>
         )}
+        <FiltroEquipe />
         <Button
           variant={situacao === "vazia" ? "signal" : "headerOutline"}
           size="sm"

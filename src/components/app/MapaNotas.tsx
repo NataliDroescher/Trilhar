@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 import {
+  CloudRain,
   Layers,
   Maximize2,
   MousePointer2,
@@ -14,16 +15,28 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { Equipe, Parada } from "@/lib/domain/types";
 import { classePrioridade, corEquipe, fmtData, fmtDuracao, resolverCor } from "@/lib/domain/format";
 import { useAtribuicoes, useParadasPorId } from "@/hooks/useRoteiro";
+import { useEquipesVisiveis } from "@/hooks/useEquipesVisiveis";
 import { useTracados } from "@/hooks/useTracados";
 import { BannerPrevia, BarraSelecao, PreviaRegiaoDialog } from "./AcoesRegiao";
 import { useAppStore } from "@/store/useAppStore";
 import { useParadasFiltradas } from "@/hooks/useParadasFiltradas";
 import { haversineKm } from "@/lib/routing/distance";
+import { horaParaMin } from "@/lib/routing/metrics";
+import { areasDeChuva, faixaHoras, type NivelChuva } from "@/lib/weather/areasChuva";
 import type { Area } from "@/lib/travel/geometria";
 import { envoltoriaConvexa, projecaoPara } from "@/lib/geometria/plano";
 import { analisarRuas, type TrechoCompartilhado } from "@/lib/scheduling/cruzamentoRuas";
 import { detectarConflitos } from "@/lib/scheduling/semCruzamento";
 import { cn } from "@/lib/utils";
+
+/** Cores das áreas de chuva: azul mais escuro = mais chuva; tempestade em roxo escuro. */
+const ESTILO_CHUVA: Record<NivelChuva, { cor: string; preenchimento: number; rotulo: string }> = {
+  fraca: { cor: "#60a5fa", preenchimento: 0.14, rotulo: "Chuva fraca" },
+  moderada: { cor: "#2563eb", preenchimento: 0.2, rotulo: "Chuva moderada" },
+  forte: { cor: "#1e3a8a", preenchimento: 0.28, rotulo: "Chuva forte" },
+  tempestade: { cor: "#4c1d95", preenchimento: 0.3, rotulo: "Tempestade" },
+};
+const fmtMm = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 
 type Modo = "nenhum" | "retangulo" | "poligono";
 
@@ -77,6 +90,7 @@ export default function MapaNotas() {
   const rotasRef = useRef<Leaflet.LayerGroup | null>(null);
   const areasRef = useRef<Leaflet.LayerGroup | null>(null);
   const regioesRef = useRef<Leaflet.LayerGroup | null>(null);
+  const chuvaRef = useRef<Leaflet.LayerGroup | null>(null);
   const conflitosRef = useRef<Leaflet.LayerGroup | null>(null);
   const marcadores = useRef(new Map<string, Leaflet.Marker>());
   const ajustouRef = useRef<unknown>(null);
@@ -86,6 +100,9 @@ export default function MapaNotas() {
   const [modo, setModo] = useState<Modo>("nenhum");
   const [agrupar, setAgrupar] = useState(true);
   const [mostrarRegioes, setMostrarRegioes] = useState(false);
+  const [mostrarChuva, setMostrarChuva] = useState(true);
+  const previsao = useAppStore((s) => s.previsaoClima);
+  const diaProgramado = useAppStore((s) => s.programacao.data);
   const [tema, setTema] = useState(0);
 
   const paradas = useParadasFiltradas();
@@ -101,6 +118,8 @@ export default function MapaNotas() {
   const ajustesViagem = useAppStore((s) => s.ajustesViagem);
   const desenho = useAppStore((s) => s.desenhoArea);
   const previa = useAppStore((s) => s.previa);
+  /** Equipes visíveis (menu Equipes; só visualização). null = todas. */
+  const filtro = useEquipesVisiveis();
   const selSet = useMemo(() => new Set(selecao), [selecao]);
   const equipesPorId = useMemo(() => new Map(equipes.map((e) => [e.id, e])), [equipes]);
   const paradasRef = useRef(paradas);
@@ -127,6 +146,7 @@ export default function MapaNotas() {
           '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       }).addTo(map);
       areasRef.current = L.layerGroup().addTo(map);
+      chuvaRef.current = L.layerGroup().addTo(map);
       regioesRef.current = L.layerGroup().addTo(map);
       rotasRef.current = L.layerGroup().addTo(map);
       conflitosRef.current = L.layerGroup().addTo(map);
@@ -250,6 +270,7 @@ export default function MapaNotas() {
     camada.clearLayers();
     const porId = paradasPorId;
     for (const e of equipes) {
+      if (filtro && !filtro.has(e.id)) continue;
       const cor = resolverCor(corEquipe(e.cor));
       const ids = rotas[e.id] ?? [];
       if (!e.ativa && !ids.length) continue;
@@ -332,7 +353,25 @@ export default function MapaNotas() {
         .on("click", abrirEquipe)
         .addTo(camada);
     }
-  }, [pronto, equipes, rotas, paradasPorId, tracados, cfg.retornarBase, tema]);
+  }, [pronto, equipes, rotas, paradasPorId, tracados, cfg.retornarBase, tema, filtro]);
+
+  // Ao escolher equipes no menu, enquadra as rotas delas.
+  const chaveFiltro = filtro ? [...filtro].sort().join("|") : "";
+  useEffect(() => {
+    const L = LRef.current;
+    const map = mapRef.current;
+    if (!pronto || !L || !map || !filtro) return;
+    const pts = equipes
+      .filter((e) => filtro.has(e.id))
+      .flatMap((e) => [
+        e.base,
+        ...(rotas[e.id] ?? []).map((id) => paradasPorId.get(id)).filter((p): p is Parada => !!p),
+      ]);
+    if (!pts.length) return;
+    map.fitBounds(L.latLngBounds(pts.map((p) => [p.lat, p.lng] as [number, number])).pad(0.15));
+    // só quando a escolha de equipes muda
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pronto, chaveFiltro]);
 
   // Rotas de equipes diferentes não podem se cruzar: confere o que está no mapa (inclusive
   // edições manuais). Pelas ruas quando há traçado; em linha reta para o resto.
@@ -358,7 +397,8 @@ export default function MapaNotas() {
     };
   }, [rotas, equipes, paradasPorId, cfg.retornarBase, tracados, statusTracado]);
 
-  // O cronograma e o painel de detalhes usam a mesma conferência do mapa.
+  // O cronograma, o painel de detalhes e a aprovação usam a mesma conferência do mapa, sempre com
+  // todas as equipes: o menu Equipes só muda o que é desenhado.
   useEffect(() => {
     useAppStore.getState().setCruzamentos(cruzamentos.conflitos);
   }, [cruzamentos]);
@@ -378,13 +418,18 @@ export default function MapaNotas() {
     return () => obs.disconnect();
   }, [pronto]);
 
-  // Pontos de conflito (sempre visíveis)
+  const conflitosVisiveis = useMemo(
+    () => cruzamentos.conflitos.filter((c) => !filtro || c.equipes.some((eq) => filtro.has(eq))),
+    [cruzamentos, filtro],
+  );
+
+  // Pontos de conflito das equipes visíveis
   useEffect(() => {
     const L = LRef.current;
     const camada = conflitosRef.current;
     if (!pronto || !L || !camada) return;
     camada.clearLayers();
-    for (const c of cruzamentos.conflitos)
+    for (const c of conflitosVisiveis)
       L.circleMarker([c.ponto.lat, c.ponto.lng], {
         radius: 11,
         color: "#dc2626",
@@ -397,7 +442,58 @@ export default function MapaNotas() {
           { direction: "top" },
         )
         .addTo(camada);
-  }, [pronto, cruzamentos]);
+  }, [pronto, conflitosVisiveis]);
+
+  // Áreas com chuva prevista no horário de trabalho, onde há notas roteirizadas.
+  const [relogio, setRelogio] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setRelogio(Date.now()), 5 * 60_000);
+    return () => clearInterval(t);
+  }, []);
+  const chuva = useMemo(() => {
+    const locais = Object.entries(rotas)
+      .filter(([eq]) => !filtro || filtro.has(eq))
+      .flatMap(([, ids]) => ids.map((id) => paradasPorId.get(id)))
+      .filter((p): p is Parada => !!p);
+    const inicioMin = horaParaMin(cfg.horaInicio);
+    // Horário de trabalho: até o fim da maior jornada entre as equipes com rota.
+    const jornadas = equipes.filter((e) => rotas[e.id]?.length).map((e) => e.jornadaHoras);
+    const agora = new Date(relogio);
+    const hoje = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, "0")}-${String(agora.getDate()).padStart(2, "0")}`;
+    return areasDeChuva({
+      previsao,
+      locais,
+      inicioMin,
+      fimMin: inicioMin + (jornadas.length ? Math.max(...jornadas) : 8) * 60,
+      agoraMin: hoje === diaProgramado ? agora.getHours() * 60 + agora.getMinutes() : null,
+    });
+  }, [rotas, filtro, equipes, paradasPorId, previsao, cfg.horaInicio, relogio, diaProgramado]);
+
+  useEffect(() => {
+    const L = LRef.current;
+    const camada = chuvaRef.current;
+    if (!pronto || !L || !camada) return;
+    camada.clearLayers();
+    if (!mostrarChuva) return;
+    for (const a of chuva) {
+      const e = ESTILO_CHUVA[a.nivel];
+      const linhas = [
+        `<b>${a.chovendoAgora ? "Chovendo agora (previsão para esta hora)" : e.rotulo}</b>`,
+        a.maxMmH > 0 ? `Até ${fmtMm(a.maxMmH)} mm/h ${faixaHoras(a.horas)}` : "",
+        a.tempestade ? "Risco de tempestade com raios" : "",
+        `${a.notas} nota(s) roteirizada(s) nesta área`,
+      ].filter(Boolean);
+      L.rectangle(a.limites, {
+        color: a.chovendoAgora ? "#1e40af" : e.cor,
+        weight: a.chovendoAgora ? 3 : 1,
+        dashArray: a.tempestade ? "6 4" : undefined,
+        fillColor: e.cor,
+        fillOpacity: e.preenchimento,
+      })
+        .bindTooltip(linhas.join("<br>"), { sticky: true })
+        .addTo(camada);
+    }
+  }, [pronto, chuva, mostrarChuva]);
 
   // Regiões das equipes (opcional): envoltória convexa da base + paradas de cada rota.
   // Regiões que não se sobrepõem = rotas que não se cruzam.
@@ -408,6 +504,7 @@ export default function MapaNotas() {
     camada.clearLayers();
     if (!mostrarRegioes) return;
     const grupos = equipes
+      .filter((e) => !filtro || filtro.has(e.id))
       .map((e) => ({
         e,
         pts: [
@@ -433,7 +530,7 @@ export default function MapaNotas() {
       if (casca.length >= 3) L.polygon(casca, estilo).addTo(camada);
       else L.polyline(casca, { ...estilo, weight: 10, opacity: 0.25 }).addTo(camada);
     }
-  }, [pronto, mostrarRegioes, equipes, rotas, paradasPorId, tema]);
+  }, [pronto, mostrarRegioes, equipes, rotas, paradasPorId, tema, filtro]);
 
   // Áreas cadastradas (bloqueios, lentidões, zonas de risco, multiplicadores regionais)
   useEffect(() => {
@@ -719,6 +816,30 @@ export default function MapaNotas() {
           <TooltipTrigger asChild>
             <Button
               size="icon"
+              variant={mostrarChuva ? "secondary" : "ghost"}
+              className="relative h-8 w-8"
+              aria-label="Áreas de chuva"
+              aria-pressed={mostrarChuva}
+              onClick={() => setMostrarChuva((v) => !v)}
+            >
+              <CloudRain className="h-4 w-4" />
+              {mostrarChuva && chuva.length > 0 && (
+                <span className="tabular absolute -right-1 -top-1 rounded-full bg-[#2563eb] px-1 text-[9px] font-bold leading-[14px] text-white">
+                  {chuva.length}
+                </span>
+              )}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="left" className="max-w-[240px]">
+            {mostrarChuva ? "Ocultar" : "Mostrar"} áreas com chuva prevista no horário de trabalho
+            {chuva.length ? ` (${chuva.length})` : " (nenhuma agora)"}. Azul claro = fraca, azul
+            escuro = forte, roxo tracejado = tempestade, borda grossa = chovendo agora.
+          </TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              size="icon"
               variant={mostrarRegioes ? "secondary" : "ghost"}
               className="h-8 w-8"
               aria-label="Regiões das equipes"
@@ -789,9 +910,9 @@ export default function MapaNotas() {
         </div>
       )}
 
-      {(cruzamentos.conflitos.length > 0 || cruzamentos.compartilhados.length > 0) && (
+      {(conflitosVisiveis.length > 0 || cruzamentos.compartilhados.length > 0) && (
         <AvisoCruzamentos
-          conflitos={cruzamentos.conflitos}
+          conflitos={conflitosVisiveis}
           compartilhados={cruzamentos.compartilhados}
           abaixo={!!previa}
           irPara={(p) => mapRef.current?.flyTo([p.lat, p.lng], 15)}

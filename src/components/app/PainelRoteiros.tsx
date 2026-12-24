@@ -45,6 +45,7 @@ import type { Trecho } from "@/lib/routing/metrics";
 import { temViolacao } from "@/lib/routing/metrics";
 import { useParadasPorId, useRoteiros, type RoteiroEquipe } from "@/hooks/useRoteiro";
 import { provedorEfetivo, useAppStore } from "@/store/useAppStore";
+import { useEquipesVisiveis } from "@/hooks/useEquipesVisiveis";
 import { cn } from "@/lib/utils";
 import { MetricasEquipe } from "./MetricasEquipe";
 import { PrioridadeBadge } from "./PrioridadeBadge";
@@ -61,7 +62,11 @@ export function PainelRoteiros({ grade }: { grade?: boolean }) {
   const alternarComparacao = useAppStore((s) => s.alternarComparacao);
   const matrizViagem = useAppStore((s) => s.matrizViagem);
   const provedor = useAppStore(provedorEfetivo);
-  const visiveis = roteiros.filter((r) => r.paradas.length || r.equipe.ativa);
+  const filtro = useEquipesVisiveis();
+  // Menu Equipes: só as equipes escolhidas, sem a lista de não atendidas.
+  const visiveis = roteiros.filter((r) =>
+    filtro ? filtro.has(r.equipe.id) : r.paradas.length || r.equipe.ativa,
+  );
   const totais = useMemo(
     () =>
       visiveis.reduce(
@@ -158,7 +163,7 @@ export function PainelRoteiros({ grade }: { grade?: boolean }) {
         {visiveis.map((r) => (
           <CartaoEquipe key={r.equipe.id} roteiro={r} />
         ))}
-        <NaoAtendidas />
+        {!filtro && <NaoAtendidas />}
       </div>
     </div>
   );

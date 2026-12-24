@@ -1,3 +1,9 @@
+/** O texto contém a busca, sem diferenciar maiúsculas/minúsculas nem acentos (busca vazia = sim). */
+export function contemSemAcento(texto: unknown, busca: unknown): boolean {
+  const b = normalizeKey(busca);
+  return !b || normalizeKey(texto).includes(b);
+}
+
 /** Remove acentos, espaços e símbolos para comparar nomes de arquivos e colunas. */
 export function normalizeKey(value: unknown): string {
   return String(value ?? "")
